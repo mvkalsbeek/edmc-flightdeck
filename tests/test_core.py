@@ -140,6 +140,7 @@ def test_station_row():
     assert si["has"]["uc"] and si["has"]["vg"] and not si["has"]["mattrader"]
     assert si["sell_here"] == si["carto"] + si["bio"] > 0
     assert abs(si["hull"] - 0.87) < 1e-9 and round(si["fuel_missing"]) == 11
+    assert si["hold"] == (23, 32)   # from the Cargo inventory (8 mission + 15 other)
     cg = si["cargo"]  # mission cargo (gold) is excluded
     assert cg["count"] == 15 and cg["sellable"] == 12 and cg["no_demand"] == 3 and cg["value"] == 12 * 51000
     st.journal({"timestamp": fx.ts(40), "event": "RepairAll", "Cost": 1000})

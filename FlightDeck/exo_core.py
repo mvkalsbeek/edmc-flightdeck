@@ -369,6 +369,8 @@ class ExoState:
         self.hull: float | None = None       # 0..1
         self.cargo_items: dict[str, dict] = {}   # non-mission cargo: key -> {name, count}
         self.market: dict | None = None      # parsed Market.json: {market_id, items}
+        self.cargo_cap: int | None = None    # from Loadout
+        self.cargo_used: float | None = None  # from Status.json, all cargo incl. mission cargo
         self.scoop_samples: list[tuple[float, float]] = []  # (monotonic time, fuel)
 
     _SYS_FIELDS = ("bodies", "bary_periods", "body_count", "nonbody_count", "all_found", "star_class")
@@ -620,6 +622,8 @@ class ExoState:
         now = time.monotonic() if now is None else now
         flags = s.get("Flags", 0) or 0
         flags2 = s.get("Flags2", 0) or 0
+        if s.get("Cargo") is not None:
+            self.cargo_used = float(s["Cargo"])
         fuel = s.get("Fuel") or {}
         if fuel.get("FuelMain") is not None:
             self.fuel_main = fuel["FuelMain"]
@@ -668,6 +672,8 @@ class ExoState:
             }
         elif ev in ("Undocked", "FSDJump", "Died") or (ev == "Location" and not e.get("Docked")):
             self.station = None
+        if ev == "Loadout" and e.get("CargoCapacity") is not None:
+            self.cargo_cap = int(e["CargoCapacity"])
         if ev == "Loadout" and e.get("HullHealth") is not None:
             self.hull = float(e["HullHealth"])
         elif ev == "HullDamage" and e.get("PlayerPilot", True) and not e.get("Fighter"):
@@ -697,6 +703,15 @@ class ExoState:
             items[k] = {"sell": int(it.get("SellPrice") or 0), "demand": int(it.get("Demand") or 0),
                         "demand_bracket": int(it.get("DemandBracket") or 0)}
         self.market = {"market_id": data.get("MarketID"), "items": items}
+
+    def hold(self) -> tuple | None:
+        """(used t, capacity t) of the cargo hold, or None without a cargo rack."""
+        if not self.cargo_cap:
+            return None
+        used = self.cargo_used
+        if used is None:   # fall back to the last Cargo inventory
+            used = sum(d["count"] for d in self.cargo_items.values()) + sum(self.mission_cargo.values())
+        return (used, self.cargo_cap)
 
     def station_info(self) -> dict | None:
         """What matters while docked: pad, services, selling data/cargo, ship condition."""
@@ -739,6 +754,7 @@ class ExoState:
             "carto": carto, "bio": bio, "bio_n": len(self.unsold_bio),
             "sell_here": (carto if has["uc"] else 0) + (bio if has["vg"] else 0),
             "hull": self.hull, "fuel_missing": fuel_missing, "cargo": cargo,
+            "hold": self.hold(),
         }
 
     def _missions_event(self, ev, e):

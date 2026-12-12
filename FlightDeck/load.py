@@ -82,6 +82,7 @@ PANEL_BG = "#0d0905"
 MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
+CARGO_AMBER = "#ffc24a"   # cargo hold 75-90 % full
 FONT_DIR = os.path.join(_here, "fonts")
 _fonts_loaded = False
 
@@ -774,16 +775,22 @@ class Plugin:
                 cv.create_text(x + ic // 2, cy, text="CR", font=f_cr, fill=col)
             return f
 
-        def i_canister(col):
-            # cargo canister: a capsule with two bands
+        def i_hold(frac, col):
+            # cargo hold: a vertical bar of stacked blocks, filled from the bottom
+            P_ = pal
+
             def f(x):
-                w, h = ic - 8, ic
-                x1 = x + 4
-                cv.create_rectangle(x1, cy - h // 2 + 3, x1 + w, cy + h // 2 - 3, outline=col, width=2)
-                cv.create_line(x1 + 2, cy - h // 2, x1 + w - 2, cy - h // 2, fill=col, width=2)
-                cv.create_line(x1 + 2, cy + h // 2, x1 + w - 2, cy + h // 2, fill=col, width=2)
-                cv.create_line(x1, cy - 2, x1 + w, cy - 2, fill=col)
-                cv.create_line(x1, cy + 2, x1 + w, cy + 2, fill=col)
+                w, h, n = int(ic * 0.45), ic, 6
+                x1 = x + (ic - w) // 2
+                bh = (h - (n - 1) * 2) / n
+                lit = round(max(0.0, min(1.0, frac)) * n)
+                if 0 < frac and lit == 0:
+                    lit = 1
+                for k in range(n):   # k = 0 is the bottom block
+                    y2 = cy + h / 2 - k * (bh + 2)
+                    on = k < lit
+                    cv.create_rectangle(x1, y2 - bh, x1 + w, y2, fill=col if on else "",
+                                        outline=col if on else P_["faint"])
             return f
 
         def i_allegiance(name, col):
@@ -1107,14 +1114,20 @@ class Plugin:
                 tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
                      sc=pal["warn"] if warn else None)
             cg = si.get("cargo")
-            if cg:
-                if cg["priced"] and cg["value"]:
-                    small = f"{cg['sellable']}T" + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
-                    tile("s_cargo", i_canister(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
-                elif cg["priced"]:
-                    tile("s_cargo", i_canister(pal["warn"]), f"{cg['count']}T", "NO DEMAND", sc=pal["warn"])
+            hold = si.get("hold")
+            if cg or hold:
+                used, cap = hold if hold else (cg["count"], 0)
+                frac = used / cap if cap else 0
+                hcol = pal["warn"] if frac >= 0.9 else (CARGO_AMBER if frac >= 0.75 else pal["accent"])
+                icon = i_hold(frac, hcol)
+                fill_txt = f"{used:.0f}/{cap}T" if cap else f"{used:.0f}T"
+                if cg and cg["priced"] and cg["value"]:
+                    small = fill_txt + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
+                    tile("s_cargo", icon, exo_core.fmt_cr(cg["value"]), small)
+                elif cg and cg["priced"]:
+                    tile("s_cargo", icon, fill_txt, "NO DEMAND", sc=pal["warn"])
                 else:
-                    tile("s_cargo", i_canister(pal["accent"]), f"{cg['count']}T", "")
+                    tile("s_cargo", icon, fill_txt, "", bc=hcol if frac >= 0.75 else None)
         pal = base_pal
         # ---- planet ----
         pl = hd.get("planet")

@@ -49,7 +49,7 @@ def scenario(name):
         for e in fx.docked():
             st.journal(e)
         st.set_market(fx.market())
-        st.status({"Flags": 1 << 0, "Flags2": 0, "Fuel": {"FuelMain": 21.0}})
+        st.status({"Flags": 1 << 0, "Flags2": 0, "Fuel": {"FuelMain": 21.0}, "Cargo": 23.0})
     elif name == "scoop":
         # in space, scooping at the last scoopable star with a low tank
         st.current_body_id, st.current_body_name = None, ""

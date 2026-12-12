@@ -9,7 +9,7 @@ First public release.
 * Route: jumps and light years left, fuel needed (fitted on your own jumps), last-chance-to-scoop warning, scoop timer, optional neutron/white dwarf counter.
 * Exobiology: species prediction per body, sample pips, value in progress, sample distance and compass.
 * Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration, first footfall.
-* Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, hull and refuel, cargo value.
+* Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, hull and refuel, cargo hold gauge and cargo value.
 * Missions: next expiry, destinations, mission cargo and passengers, active mission.
 * Compact labels with the full label shown for a few seconds when a value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.

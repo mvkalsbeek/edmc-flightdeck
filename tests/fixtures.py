@@ -125,7 +125,7 @@ def missions():
 def docked():
     """Docked at a made-up station in SYS_A that buys exploration and bio data."""
     return [
-        {"timestamp": ts(30), "event": "Loadout", "Ship": "explorer", "HullHealth": 0.87,
+        {"timestamp": ts(30), "event": "Loadout", "Ship": "explorer", "HullHealth": 0.87, "CargoCapacity": 32,
          "FuelCapacity": {"Main": 32.0, "Reserve": 0.5},
          "Modules": [{"Slot": "FrameShiftDrive", "Item": "int_hyperdrive_size5_class5"}]},
         {"timestamp": ts(31), "event": "DockingGranted", "LandingPad": 7, "MarketID": 999000111,
