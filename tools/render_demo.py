@@ -1,0 +1,88 @@
+"""Render README screenshots from synthetic data (no real journal needed).
+
+Linux:   xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py
+Needs:   python3-tk, ImageMagick (`import`), and the fonts from ExplorationOverlay/fonts
+         installed for the X server (e.g. copy them to ~/.fonts and run fc-cache).
+Writes:  docs/screenshots/*.png
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import tkinter as tk
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "ExplorationOverlay"))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+
+import exo_core as c  # noqa: E402
+import fixtures as fx  # noqa: E402
+import load  # noqa: E402
+
+OUT = os.path.join(ROOT, "docs", "screenshots")
+
+
+def fresh_plugin():
+    load.P.__init__()
+    load.P.plugin_dir = tempfile.mkdtemp()
+    return load.P
+
+
+def scenario(name):
+    P = fresh_plugin()
+    st = P.state
+    events = fx.missions() + fx.scenario_exploration() if name in ("full", "missions") else fx.scenario_exploration()
+    for e in events:
+        st.journal(e)
+    st.route = fx.navroute()
+    if name == "full":
+        st.status(fx.status_on_foot(lat=10.0, lon=20.0))
+        st.journal({"timestamp": fx.ts(21), "event": "ScanOrganic", "ScanType": "Sample",
+                    "Genus_Localised": "Stratum", "Species_Localised": "Stratum Tectonicas",
+                    "SystemAddress": fx.SYS_A["addr"], "Body": 1})
+        st.status(fx.status_on_foot(lat=10.012, lon=20.004, heading=40))
+        b = st.bodies[1]
+        st.calibrations[st.body_key(b)] = {"t0": time.time() - st.solar_day(b) * 0.1, "lon0": 20.0, "kind": "sunrise"}
+    elif name == "scoop":
+        # in space, scooping at the last scoopable star with a low tank
+        st.current_body_id, st.current_body_name = None, ""
+        for r in st.route[1:]:
+            r["StarClass"] = "TTS"
+        now = time.monotonic()
+        for i in range(6):
+            st.status({"Flags": (1 << 11), "Flags2": 0, "Fuel": {"FuelMain": 6 + 0.4 * i}}, now=now - 5 + i)
+    elif name == "system":
+        st.current_body_id, st.current_body_name = None, ""
+        st.status({"Flags": 0, "Flags2": 0, "Fuel": {"FuelMain": 24.0}})
+    return P
+
+
+def shoot(name, height):
+    P = scenario(name)
+    root = tk.Tk()
+    root.geometry("1x1+0+800")
+    load.plugin_app(tk.Frame(root))
+    path = os.path.join(OUT, f"bar-{name}.png")
+
+    def done():
+        P.tick()
+        root.update()
+        w = int(P.canvas.cget("width"))
+        x = (P.top.winfo_screenwidth() - w) // 2
+        subprocess.run(["import", "-window", "root", "-crop", f"{w}x{height}+{x}+0", "+repage", path], check=True)
+        load.plugin_stop()
+        root.destroy()
+
+    root.after(800, done)
+    root.mainloop()
+    print("wrote", path)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    shoot("system", 60)
+    shoot("scoop", 60)
+    shoot("full", 175)

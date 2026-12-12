@@ -1,0 +1,96 @@
+# EDMC Exploration Overlay
+
+An [EDMarketConnector](https://github.com/EDCD/EDMarketConnector) (EDMC) plugin for **Elite Dangerous: Odyssey** that shows a compact, HUD-styled dashboard bar at the top centre of your screen. It covers exploration, exobiology, routes and fuel, missions, and the planet you are on.
+
+![Full dashboard: main bar, planet row and mission row](docs/screenshots/bar-full.png)
+
+*All screenshots are rendered from synthetic test data (`tools/render_demo.py`).*
+
+The plugin only **reads** your journal files. It does not need an extra overlay plugin: it draws its own transparent, click-through, always-on-top window.
+
+## Features
+
+### Main bar (orange)
+| Tile | What it shows |
+|---|---|
+| **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet. This is what you would lose if your ship is destroyed. Exobiology is exact. Cartographics is a conservative estimate. |
+| **Star** | Star class with its colour, and a blue ring if you can scoop it. |
+| **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
+| **First disc** | Number of bodies nobody has discovered before. |
+| **Bio** | Biological signals in the system and how many bodies they are on. |
+| **Est. best** | The bio body most likely to pay off, with a predicted value range. |
+| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (ELW/WW/AW/terraformables). |
+| **Route** | Jumps and light years left to the destination of your plotted route. |
+| **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
+| **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
+| **Warnings** | `SCOOP · LAST CHANCE` if the next scoopable star on the route is out of range with your current fuel. |
+| **Missions** | Active missions out of 20, and the total reward. |
+
+![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
+
+### Planet row (green, appears near or on a planet)
+* Gravity (red above 2.5 g), temperature, atmosphere and pressure.
+* **Solar day** length, calculated from rotation *and* the orbit around the star, plus the orbital period. Tidally locked and retrograde bodies are marked.
+* **Local time** and time until sunrise or sunset, after a one-time calibration (see below).
+* **First footfall** badge. Exobiology is worth ×5 there.
+* Species on the planet with 3 sample pips each, the exobiology value collected so far, and the value still in progress.
+* **Sample distance and compass**: distance to your previous sample of the current species against the genus' minimum colony distance, plus an arrow pointing to that sample relative to your heading.
+* Optional: rare materials (grade 3 and 4).
+
+### Mission row (blue, only with active missions, always at the bottom)
+* Next mission to expire, with a countdown. It turns red under 1 hour.
+* Destination systems. It shows `✔ IN THIS SYSTEM` or `✔ TURN IN HERE` when relevant.
+* Mission cargo and passengers. It warns about wanted passengers and illegal cargo.
+* Details for the **active mission**: the one going to your FSD target, your route destination or your current system.
+
+### Species prediction
+For planets with bio signals, the plugin predicts which species can grow there. It uses atmosphere, temperature, gravity, body type and volcanism. If you have done a DSS, it only uses the genera that the DSS found. The prediction is a value **range** that tells you whether landing is worth it. The rules are approximate.
+
+## Installation
+
+1. Install [EDMC](https://github.com/EDCD/EDMarketConnector/releases) (tested with 6.1, Python 3.13).
+2. Download this repository. In EDMC, open **File → Settings → Plugins → Open** and copy the `ExplorationOverlay` folder into that plugins folder.
+   On Windows this is usually `%LOCALAPPDATA%\EDMarketConnector\plugins\`.
+3. Restart EDMC.
+4. Run Elite Dangerous in **Borderless** or **Windowed** mode. A topmost window cannot draw over exclusive fullscreen.
+
+By default the bar is only visible while Elite has focus, and it hides on the galaxy and system map.
+
+## Settings
+
+Open **EDMC → Settings → ExplorationOverlay**:
+
+![Settings](docs/screenshots/settings.png)
+
+* Every tile can be switched on or off.
+* Position (offset from the top or centre), font size, opacity, and the margin between the rows.
+* Colours of the main, mission and planet rows. Change them if you recoloured your HUD.
+* `panels` layout: the older vertical text panels, as an alternative to the bar.
+
+Settings are stored in `ExplorationOverlay/settings.json`.
+
+### Calibrating local time
+The journal contains rotation and orbital periods, but not the planet's current rotation *phase*. To get local time:
+
+1. Land on, or fly low over, the planet.
+2. When you see the sun rise, reach its highest point, or set, click **Sunrise**, **Noon** or **Sunset** under *Mark sun* in the EDMC window.
+
+You only need to do this once per planet, because orbits and rotation are deterministic. Calibrations are stored in `calibrations.json`. Sunrise and sunset are approximated as 06:00 and 18:00 local solar time, so expect deviations at high latitudes or on strongly tilted bodies.
+
+## Accuracy notes
+* Cartographic values use the community formula and come out a bit lower than what Universal Cartographics actually pays, because system-completion bonuses are not included. Treat them as a lower bound.
+* Exobiology base values match Vista Genomics payouts.
+* Only journals in your journal folder are known to the plugin. Systems scanned before your oldest journal are not remembered.
+
+## Development
+See [AGENTS.md](AGENTS.md) for the architecture, conventions and how to test.
+
+```bash
+python -m pytest -q                 # or: python tests/test_core.py
+xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py   # regenerate screenshots
+```
+
+## License
+Code: [MIT](LICENSE). Fonts: [Orbitron](ExplorationOverlay/fonts/OFL-Orbitron.txt) and [Saira Semi Condensed](ExplorationOverlay/fonts/OFL-Saira.txt), under the SIL Open Font License 1.1.
+
+Elite Dangerous is a trademark of Frontier Developments plc. This project is not affiliated with or endorsed by Frontier Developments.

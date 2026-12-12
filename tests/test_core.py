@@ -1,0 +1,144 @@
+"""Tests for exo_core using synthetic journal data only.
+
+Run with:  python -m pytest -q   (or:  python tests/test_core.py)
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "ExplorationOverlay"))
+sys.path.insert(0, HERE)
+
+import exo_core as c  # noqa: E402
+import fixtures as fx  # noqa: E402
+
+
+def build(events=None, status=True):
+    st = c.ExoState()
+    for e in events if events is not None else fx.scenario_exploration():
+        st.journal(e)
+    if status:
+        st.status(fx.status_on_foot())
+    return st
+
+
+def test_system_counts():
+    d = c.hud_data(build())["system"]
+    assert d["name"] == fx.SYS_A["name"]
+    assert (d["scanned"], d["total"]) == (4, 6)
+    assert d["new"] == 2
+    assert d["bio_signals"] == 3 and d["bio_bodies"] == 1
+    assert d["scoopable"] is True
+    assert d["value"] > 0 and d["value_full"] >= d["value"]
+
+
+def test_revisit_keeps_earlier_scans():
+    ev = fx.scenario_exploration()
+    ev.append(fx.fsdjump(fx.SYS_B, 30))
+    ev.append(fx.fsdjump(fx.SYS_A, 31))
+    st = build(ev)
+    assert c.hud_data(st)["system"]["scanned"] == 4
+
+
+def test_exobio_progress_and_unsold():
+    st = build()
+    b = st.bodies[1]
+    assert b.species["Bacterium Aurasus"]["stage"] == 3
+    assert b.species["Stratum Tectonicas"]["stage"] == 1
+    # first footfall possible -> x5
+    assert st.unsold_bio == [("Bacterium Aurasus", 1_000_000 * 5)]
+    st.journal({"timestamp": fx.ts(40), "event": "SellOrganicData",
+                "BioData": [{"Species_Localised": "Bacterium Aurasus", "Value": 1_000_000, "Bonus": 4_000_000}]})
+    assert st.unsold_bio == []
+
+
+def test_prediction_respects_dss_genera():
+    st = build()
+    lo, hi, sel = c.predict_value(st.bodies[1])
+    assert set(sel) == {"Bacterium", "Stratum", "Tussock"}
+    assert 0 < lo <= hi
+
+
+def test_sample_distance_and_compass():
+    st = build(status=False)
+    st.status(fx.status_on_foot(lat=10.0, lon=20.0))
+    st.journal({"timestamp": fx.ts(21), "event": "ScanOrganic", "ScanType": "Sample",
+                "Genus_Localised": "Stratum", "Species_Localised": "Stratum Tectonicas",
+                "SystemAddress": fx.SYS_A["addr"], "Body": 1})
+    st.status(fx.status_on_foot(lat=10.02, lon=20.0, heading=0))
+    smp = c.hud_data(st)["planet"]["sample"]
+    assert smp["need"] == 500
+    assert 600 < smp["dist"] < 800          # 0.02 deg on a 2000 km radius body ~ 698 m
+    assert abs(smp["bearing"] - 180) < 1    # previous sample is due south
+
+
+def test_route_and_fuel():
+    st = build()
+    st.route = fx.navroute()
+    ri = st.route_info()
+    assert ri["jumps"] == 4 and round(ri["ly"]) == 120
+    assert ri["next_scoop"] == 1             # M star right after us
+    assert ri["need_total"] > 0
+
+
+def test_last_chance_warning():
+    st = build()
+    st.route = fx.navroute()
+    for r in st.route[1:]:
+        r["StarClass"] = "TTS"               # nothing scoopable ahead
+    st.fuel_main = 5.0
+    ri = st.route_info()
+    assert ri["last_chance"] is True
+
+
+def test_scoop_timer():
+    st = build()
+    st.tank = 32.0
+    for i in range(6):
+        st.status({"Flags": 1 << 11, "Fuel": {"FuelMain": 10 + 0.5 * i}}, now=100 + i)
+    info = st.scoop_info(now=105)
+    assert abs(info["rate"] - 0.5) < 1e-6
+    assert abs(info["eta"] - (32 - 12.5) / 0.5) < 1e-6
+
+
+def test_missions():
+    ev = fx.missions() + fx.scenario_exploration()
+    st = build(ev)
+    mi = st.mission_info()
+    assert mi["count"] == 2 and mi["cargo"] == 8
+    assert mi["here"] == 1                    # the gold delivery goes to the current system
+    st.journal({"timestamp": fx.ts(50), "event": "MissionCompleted", "MissionID": 2})
+    assert st.mission_info()["count"] == 1
+
+
+def test_solar_day_and_local_time():
+    st = build()
+    b = st.bodies[1]
+    sd = st.solar_day(b)
+    # 1/(1/P - 1/T) with P=180000 s, T=900000 s
+    assert abs(sd - 1 / (1 / 180000 - 1 / 900000)) < 1e-6
+    cal = {"t0": 0.0, "lon0": 20.0, "kind": "sunrise"}
+    assert abs(st.local_time(b, cal, 0.0, 20.0) - 6.0) < 1e-9
+    assert abs(st.local_time(b, cal, sd / 4, 20.0) - 12.0) < 1e-9
+
+
+def test_value_formula_sanity():
+    # an unmapped, already-discovered icy body is worth a few hundred credits
+    assert 300 < c.planet_value("Icy body", 0.01, False, False) < 1000
+    # first discovery multiplies by 2.6
+    assert c.planet_value("Water world", 0.5, False, True) > 2 * c.planet_value("Water world", 0.5, False, False)
+
+
+if __name__ == "__main__":
+    fails = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print("ok  ", name)
+            except AssertionError as e:
+                fails += 1
+                print("FAIL", name, e)
+    sys.exit(1 if fails else 0)
