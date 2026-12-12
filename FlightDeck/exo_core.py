@@ -219,15 +219,18 @@ def max_pad(st: dict) -> str | None:
     return "L"
 
 
-def edsm_value(data) -> int | None:
-    """EDSM's estimated system value if all bodies are mapped (falls back to the unmapped value)."""
+def edsm_value(data) -> dict | None:
+    """EDSM's estimated system value: {"fss": scanned only, "map": with all bodies mapped}."""
     if not isinstance(data, dict):
         return None
-    for k in ("estimatedValueMapped", "estimatedValue"):
+    out = {}
+    for k, key in (("estimatedValue", "fss"), ("estimatedValueMapped", "map")):
         v = data.get(k)
-        if isinstance(v, (int, float)) and v > 0:
-            return int(v)
-    return None
+        out[key] = int(v) if isinstance(v, (int, float)) and v > 0 else 0
+    if not out["fss"] and not out["map"]:
+        return None
+    out["map"] = max(out["map"], out["fss"])
+    return out
 
 
 def edsm_stations(data) -> dict:
@@ -468,7 +471,7 @@ class ExoState:
         self.destination: dict | None = None
         self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
         self.online_stations: dict[int, dict] = {}   # system address -> {name lower: station dict}
-        self.edsm_values: dict[int, int | None] = {}   # system address -> EDSM estimated value (mapped)
+        self.edsm_values: dict[int, dict | None] = {}   # system address -> EDSM estimate {"fss", "map"}
         self.signal_stations: dict[str, str] = {}    # name lower -> StationType, from FSS signals here
         self.last_pad: tuple | None = None   # (MarketID, pad number) from DockingGranted
         self.hull: float | None = None       # 0..1

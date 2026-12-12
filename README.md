@@ -26,7 +26,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Bio** | Biological signals in the system and how many bodies they are on. |
 | **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Est. best** | The bio body most likely to pay off, with a predicted value range. |
-| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system (all mapped) is shown instead, marked `EDSM 14.2M`. |
+| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `EDSM FSS 3.1M MAP 14.2M` (scanned only, and with every body mapped). |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |

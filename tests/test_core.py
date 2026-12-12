@@ -228,7 +228,7 @@ def test_ship_info_and_edsm_value():
               "valuableBodies": []}
     st.set_edsm_value(fx.SYS_A["addr"], answer)
     assert st.wants_value() is None
-    assert c.hud_data(st)["system"]["edsm_value"] == 3200000
+    assert c.hud_data(st)["system"]["edsm_value"] == {"fss": 900000, "map": 3200000}
     assert c.edsm_value([]) is None and c.edsm_value({"estimatedValue": 0}) is None
 
 

@@ -40,7 +40,7 @@ def scenario(name):
         st.journal(e)
     st.route = fx.navroute()
     if name == "full":
-        st.set_edsm_value(fx.SYS_A["addr"], {"estimatedValueMapped": 14_200_000})
+        st.set_edsm_value(fx.SYS_A["addr"], {"estimatedValue": 3_100_000, "estimatedValueMapped": 14_200_000})
         st.status(fx.status_on_foot(lat=10.0, lon=20.0))
         st.journal({"timestamp": fx.ts(21), "event": "ScanOrganic", "ScanType": "Sample",
                     "Genus_Localised": "Stratum", "Species_Localised": "Stratum Tectonicas",

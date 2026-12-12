@@ -1087,8 +1087,8 @@ class Plugin:
                      bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
             small = ""
             ev_ = sy.get("edsm_value")
-            if ev_ and ev_ > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies: marked
-                small = "EDSM " + exo_core.fmt_cr(ev_)
+            if ev_ and ev_["map"] > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies: marked
+                small = f"EDSM FSS {exo_core.fmt_cr(ev_['fss'])} MAP {exo_core.fmt_cr(ev_['map'])}"
             elif sy["value_full"] > sy["value"]:
                 small = "→" + exo_core.fmt_cr(sy["value_full"])
             if sy["special"]:
