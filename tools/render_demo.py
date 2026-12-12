@@ -34,7 +34,7 @@ def fresh_plugin():
 def scenario(name):
     P = fresh_plugin()
     st = P.state
-    events = fx.missions() + fx.scenario_exploration() if name in ("full", "missions") else fx.scenario_exploration()
+    events = fx.missions() + fx.scenario_exploration() if name in ("full", "docked") else fx.scenario_exploration()
     for e in events:
         st.journal(e)
     st.route = fx.navroute()
@@ -46,6 +46,11 @@ def scenario(name):
         st.status(fx.status_on_foot(lat=10.012, lon=20.004, heading=40))
         b = st.bodies[1]
         st.calibrations[st.body_key(b)] = {"t0": time.time() - st.solar_day(b) * 0.1, "lon0": 20.0, "kind": "sunrise"}
+    elif name == "docked":
+        for e in fx.docked():
+            st.journal(e)
+        st.set_market(fx.market())
+        st.status({"Flags": 1 << 0, "Flags2": 0, "Fuel": {"FuelMain": 21.0}})
     elif name == "scoop":
         # in space, scooping at the last scoopable star with a low tank
         st.current_body_id, st.current_body_name = None, ""
@@ -60,7 +65,8 @@ def scenario(name):
     return P
 
 
-def shoot(name, height):
+def shoot(name, height, rows=None):
+    """Screenshot the whole bar, plus one image per row kind listed in rows ({kind: filename})."""
     P = scenario(name)
     root = tk.Tk()
     root.geometry("1x1+0+800")
@@ -73,6 +79,13 @@ def shoot(name, height):
         w = int(P.canvas.cget("width"))
         x = (P.top.winfo_screenwidth() - w) // 2
         subprocess.run(["import", "-window", "root", "-crop", f"{w}x{height}+{x}+0", "+repage", path], check=True)
+        for kind, fname in (rows or {}).items():
+            for k, rx, ry, rw, rh in P.row_boxes:
+                if k == kind:
+                    out = os.path.join(OUT, fname)
+                    subprocess.run(["import", "-window", "root", "-crop", f"{int(rw)}x{rh}+{x + int(rx)}+{ry}",
+                                    "+repage", out], check=True)
+                    print("wrote", out)
         load.plugin_stop()
         root.destroy()
 
@@ -85,4 +98,5 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     shoot("system", 60)
     shoot("scoop", 60)
-    shoot("full", 175)
+    shoot("full", 175, rows={"main": "row-main.png", "planet": "row-planet.png", "missions": "row-missions.png"})
+    shoot("docked", 175, rows={"station": "row-station.png"})

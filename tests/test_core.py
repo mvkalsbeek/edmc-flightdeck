@@ -131,6 +131,23 @@ def test_value_formula_sanity():
     assert c.planet_value("Water world", 0.5, False, True) > 2 * c.planet_value("Water world", 0.5, False, False)
 
 
+def test_station_row():
+    st = build(fx.missions() + fx.scenario_exploration() + fx.docked())
+    st.set_market(fx.market())
+    st.status({"Flags": 1, "Flags2": 0, "Fuel": {"FuelMain": 21.0}})
+    si = st.station_info()
+    assert si["name"] == "Demo Station" and si["pad"] == 7
+    assert si["has"]["uc"] and si["has"]["vg"] and not si["has"]["mattrader"]
+    assert si["sell_here"] == si["carto"] + si["bio"] > 0
+    assert abs(si["hull"] - 0.87) < 1e-9 and round(si["fuel_missing"]) == 11
+    cg = si["cargo"]  # mission cargo (gold) is excluded
+    assert cg["count"] == 15 and cg["sellable"] == 12 and cg["no_demand"] == 3 and cg["value"] == 12 * 51000
+    st.journal({"timestamp": fx.ts(40), "event": "RepairAll", "Cost": 1000})
+    assert st.station_info()["hull"] == 1.0
+    st.journal({"timestamp": fx.ts(41), "event": "Undocked", "StationName": "Demo Station"})
+    assert st.station_info() is None
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

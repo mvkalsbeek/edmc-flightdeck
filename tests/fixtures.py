@@ -118,3 +118,33 @@ def missions():
          "Reward": 1200000, "MissionID": 2},
         {"timestamp": ts(1), "event": "Cargo", "Vessel": "Ship", "Inventory": [{"Name": "gold", "Count": 8, "MissionID": 2}]},
     ]
+
+
+def docked():
+    """Docked at a made-up station in SYS_A that buys exploration and bio data."""
+    return [
+        {"timestamp": ts(30), "event": "Loadout", "Ship": "explorer", "HullHealth": 0.87,
+         "FuelCapacity": {"Main": 32.0, "Reserve": 0.5},
+         "Modules": [{"Slot": "FrameShiftDrive", "Item": "int_hyperdrive_size5_class5"}]},
+        {"timestamp": ts(31), "event": "DockingGranted", "LandingPad": 7, "MarketID": 999000111,
+         "StationName": "Demo Station", "StationType": "Coriolis"},
+        {"timestamp": ts(32), "event": "Docked", "StationName": "Demo Station", "StationType": "Coriolis",
+         "StarSystem": SYS_A["name"], "SystemAddress": SYS_A["addr"], "MarketID": 999000111,
+         "StationFaction": {"Name": "Demo Sector Pioneers", "FactionState": "Expansion"},
+         "StationGovernment_Localised": "Cooperative", "StationAllegiance": "Independent",
+         "StationEconomy_Localised": "High Tech", "DistFromStarLS": 1234.5,
+         "StationServices": ["dock", "commodities", "refuel", "repair", "rearm", "outfitting", "shipyard",
+                             "exploration", "vistagenomics", "facilitator", "missions"],
+         "LandingPads": {"Small": 4, "Medium": 6, "Large": 2}},
+        {"timestamp": ts(32, 30), "event": "Cargo", "Vessel": "Ship", "Inventory": [
+            {"Name": "gold", "Count": 8, "MissionID": 2},
+            {"Name": "tritium", "Name_Localised": "Tritium", "Count": 12},
+            {"Name": "bauxite", "Name_Localised": "Bauxite", "Count": 3}]},
+    ]
+
+
+def market():
+    """Market.json for the made-up station (tritium sells, bauxite has no demand)."""
+    return {"MarketID": 999000111, "StationName": "Demo Station", "Items": [
+        {"Name": "$tritium_name;", "SellPrice": 51000, "Demand": 900, "DemandBracket": 2},
+        {"Name": "$bauxite_name;", "SellPrice": 0, "Demand": 0, "DemandBracket": 0}]}

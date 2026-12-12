@@ -146,6 +146,30 @@ def is_scoopable(star_class: str) -> bool:
     return bool(re.match(r"^[OBAFGKM](\d|_|$)", star_class or ""))
 
 
+def load_json(path: str):
+    """Read a companion JSON file (Market.json etc.), or None."""
+    import json
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+STATION_TYPES = {
+    "coriolis": "CORIOLIS", "orbis": "ORBIS", "ocellus": "OCELLUS", "outpost": "OUTPOST",
+    "asteroidbase": "ASTEROID BASE", "megaship": "MEGASHIP", "fleetcarrier": "FLEET CARRIER",
+    "craterport": "SURFACE PORT", "crateroutpost": "SURFACE OUTPOST", "onfootsettlement": "SETTLEMENT",
+    "surfacestation": "SURFACE PORT", "bernal": "OCELLUS", "dodec": "DODEC",
+    "spacestationdock": "STATION", "planetaryconstructiondepot": "CONSTRUCTION",
+    "spaceconstructiondepot": "CONSTRUCTION",
+}
+
+
+def station_type_label(t: str) -> str:
+    return STATION_TYPES.get((t or "").lower(), (t or "STATION").upper())
+
+
 def load_navroute(path: str):
     import json
     try:
@@ -318,6 +342,12 @@ class ExoState:
         self.mission_cargo: dict[int, int] = {}
         self.docked_station = ""
         self.target_system = ""
+        # station (while docked) and ship condition
+        self.station: dict | None = None
+        self.last_pad: tuple | None = None   # (MarketID, pad number) from DockingGranted
+        self.hull: float | None = None       # 0..1
+        self.cargo_items: dict[str, dict] = {}   # non-mission cargo: key -> {name, count}
+        self.market: dict | None = None      # parsed Market.json: {market_id, items}
         self.scoop_samples: list[tuple[float, float]] = []  # (monotonic time, fuel)
 
     _SYS_FIELDS = ("bodies", "bary_periods", "body_count", "nonbody_count", "all_found", "star_class")
@@ -422,6 +452,7 @@ class ExoState:
                         break
             self.last_sale = ("bio", sold, sum((bd.get("Value", 0) + bd.get("Bonus", 0)) for bd in e.get("BioData") or []))
         self._missions_event(ev, e)
+        self._station_event(ev, e)
 
         if ev in ("FSDJump", "Location", "CarrierJump"):
             if e.get("SystemAddress") != self.address:
@@ -586,6 +617,101 @@ class ExoState:
         return True
 
     # -- missions ----------------------------------------------------------------
+    # -- station & ship ---------------------------------------------------------
+    def _station_event(self, ev, e):
+        if ev == "DockingGranted":
+            self.last_pad = (e.get("MarketID"), e.get("LandingPad"))
+        elif ev == "Docked" or (ev in ("Location", "CarrierJump") and e.get("Docked")):
+            pad = None
+            if self.last_pad and self.last_pad[0] == e.get("MarketID"):
+                pad = self.last_pad[1]
+            fac = e.get("StationFaction") or {}
+            self.station = {
+                "name": e.get("StationName_Localised") or e.get("StationName", ""),
+                "type": e.get("StationType", ""), "market_id": e.get("MarketID"), "pad": pad,
+                "dist_ls": e.get("DistFromStarLS"),
+                "services": {str(x).lower() for x in e.get("StationServices") or []},
+                "faction": fac.get("Name", ""), "faction_state": fac.get("FactionState", ""),
+                "government": e.get("StationGovernment_Localised") or "",
+                "allegiance": e.get("StationAllegiance") or "",
+                "economy": e.get("StationEconomy_Localised") or "",
+                "pads": e.get("LandingPads") or {},
+            }
+        elif ev in ("Undocked", "FSDJump", "Died") or (ev == "Location" and not e.get("Docked")):
+            self.station = None
+        if ev == "Loadout" and e.get("HullHealth") is not None:
+            self.hull = float(e["HullHealth"])
+        elif ev == "HullDamage" and e.get("PlayerPilot", True) and not e.get("Fighter"):
+            self.hull = float(e.get("Health", self.hull or 1.0))
+        elif ev in ("RepairAll", "Repair"):
+            items = [str(x).lower() for x in (e.get("Items") or [e.get("Item", "")])]
+            if ev == "RepairAll" or any("hull" in x or x == "all" for x in items):
+                self.hull = 1.0
+        elif ev == "Cargo" and e.get("Inventory") is not None and e.get("Vessel", "Ship") == "Ship":
+            items: dict[str, dict] = {}
+            for it in e.get("Inventory") or []:
+                n = int(it.get("Count", 0))
+                if it.get("MissionID"):
+                    continue
+                k = str(it.get("Name", "")).lower()
+                d = items.setdefault(k, {"name": it.get("Name_Localised") or it.get("Name", ""), "count": 0})
+                d["count"] += n
+            self.cargo_items = items
+
+    def set_market(self, data: dict | None):
+        """Store the contents of Market.json (sell prices for the current market)."""
+        if not data:
+            return
+        items = {}
+        for it in data.get("Items") or []:
+            k = str(it.get("Name", "")).lower().replace("$", "").replace("_name;", "")
+            items[k] = {"sell": int(it.get("SellPrice") or 0), "demand": int(it.get("Demand") or 0),
+                        "demand_bracket": int(it.get("DemandBracket") or 0)}
+        self.market = {"market_id": data.get("MarketID"), "items": items}
+
+    def station_info(self) -> dict | None:
+        """What matters while docked: pad, services, selling data/cargo, ship condition."""
+        st = self.station
+        if not st:
+            return None
+        sv = st["services"]
+        has = {
+            "uc": "exploration" in sv, "vg": "vistagenomics" in sv,
+            "refuel": "refuel" in sv, "repair": "repair" in sv, "rearm": "rearm" in sv,
+            "shipyard": "shipyard" in sv, "outfitting": "outfitting" in sv,
+            "mattrader": "materialtrader" in sv, "techbroker": "techbroker" in sv,
+            "factors": "facilitator" in sv, "blackmarket": "blackmarket" in sv,
+            "market": "commodities" in sv,
+        }
+        carto = sum(self.unsold_carto.values())
+        bio = sum(v for _, v in self.unsold_bio)
+        fuel_missing = None
+        if self.tank and self.fuel_main is not None:
+            fuel_missing = max(0.0, self.tank - self.fuel_main)
+        cargo = None
+        n_cargo = sum(d["count"] for d in self.cargo_items.values())
+        if n_cargo:
+            cargo = {"count": n_cargo, "value": 0, "sellable": 0, "no_demand": 0, "priced": False}
+            mk = self.market if self.market and self.market.get("market_id") == st["market_id"] else None
+            if mk and has["market"]:
+                cargo["priced"] = True
+                for k, d in self.cargo_items.items():
+                    m = mk["items"].get(k)
+                    if m and m["sell"] > 0:
+                        cargo["value"] += m["sell"] * d["count"]
+                        cargo["sellable"] += d["count"]
+                    else:
+                        cargo["no_demand"] += d["count"]
+        return {
+            "name": st["name"], "type": st["type"], "pad": st["pad"], "dist_ls": st["dist_ls"],
+            "has": has, "faction": st["faction"], "faction_state": st["faction_state"],
+            "government": st["government"], "allegiance": st["allegiance"], "economy": st["economy"],
+            "pads": st["pads"],
+            "carto": carto, "bio": bio, "bio_n": len(self.unsold_bio),
+            "sell_here": (carto if has["uc"] else 0) + (bio if has["vg"] else 0),
+            "hull": self.hull, "fuel_missing": fuel_missing, "cargo": cargo,
+        }
+
     def _missions_event(self, ev, e):
         if ev == "MissionAccepted":
             name = e.get("Name", "")
@@ -1061,7 +1187,7 @@ def _now_unix():
 
 def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) -> dict:
     d: dict = {"system": None, "route": None, "planet": None, "scoop": st.scoop_info(),
-               "missions": st.mission_info(),
+               "missions": st.mission_info(), "station": st.station_info(),
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
                           "bio_n": len(st.unsold_bio)}}
     if not st.system:

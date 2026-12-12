@@ -1,6 +1,6 @@
 # AGENTS.md — instructions for AI coding agents
 
-This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard over the game: one bar per topic (system/route, planet, missions). New topics should become a new row, not extra tiles in the main bar. Read this file before you change anything.
+This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard over the game: one bar per topic (system/route, station, planet, missions). New topics should become a new row, not extra tiles in the main bar. Read this file before you change anything.
 
 ## Layout
 ```
@@ -25,7 +25,7 @@ docs/screenshots/          README images (generated, synthetic data only)
   * The `Plugin` singleton `P`, which owns the Tk `Toplevel` overlay and its canvas.
   * `render_bar()`, which builds a list of *tiles*. Each tile is an icon, a big text and a small label. Rows are separated by `("ROW", palette[, kind])` markers. The layout code then:
     1. centres the rows,
-    2. moves the mission row to the bottom,
+    2. keeps the main bar on top and moves the mission row to the bottom (rows carry a kind: main, station, planet, missions),
     3. stretches upper rows so that every row fits inside the slanted lower edge of the row above.
 * On startup the plugin replays **all** journals in the journal folder, read-only. Unsold data since the last sale and scans from earlier visits depend on this. The replay takes about 0.5 s for roughly 16 MB.
 * Per-system knowledge is cached in `ExoState.system_cache` when you jump away. The game does not resend `Scan` events on a revisit.
@@ -36,10 +36,11 @@ docs/screenshots/          README images (generated, synthetic data only)
 * **Every tile has its own icon.** Icons are drawn with canvas primitives in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
 * Colours per row:
   * main = orange `#ff7100`
+  * station = purple `#c59bff` (only while docked)
   * planet = green `#4fd46a`
   * missions = blue `#3fb6ff`
 
-  All three can be changed in Settings. Red `#ff3b30` means a warning. Each row has its own dark background tint.
+  All four can be changed in Settings. Red `#ff3b30` means a warning. Each row has its own dark background tint.
 * Every new tile needs:
   1. a key in `TILES` (label and group) in `load.py`,
   2. a `tile("<key>", ...)` call,

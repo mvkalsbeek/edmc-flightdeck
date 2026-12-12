@@ -51,12 +51,14 @@ DEFAULTS = {
     "width": 400,
     "accent": "#ff7100",
     "mission_accent": "#3fb6ff",
+    "station_accent": "#c59bff",
     "planet_accent": "#4fd46a",
     "show_system": True,
     "show_planet": True,
     "show_route": True,
     "show_unsold": True,
     "show_missions": True,
+    "show_station": True,
     "only_when_game_focused": True,
     "hide_on_maps": True,
 }
@@ -65,6 +67,7 @@ TRANSPARENT = "#010203"
 PANEL_BG = "#0d0905"
 MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
+STATION_BG = "#150c24"
 FONT_DIR = os.path.join(_here, "fonts")
 _fonts_loaded = False
 
@@ -127,6 +130,9 @@ TILES = [  # (key, label in settings, row)
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
+    ("s_name", "Station, pad, distance", "Station"), ("s_sell", "Sell data here (UC/Vista)", "Station"),
+    ("s_services", "Services", "Station"), ("s_faction", "Faction/allegiance", "Station"),
+    ("s_ship", "Hull/refuel", "Station"), ("s_cargo", "Cargo value here", "Station"),
     ("p_gravity", "Gravity", "Planet"), ("p_temp", "Temperature/atmosphere", "Planet"),
     ("p_day", "Day length/orbit", "Planet"), ("p_localtime", "Local time (after calibration)", "Planet"), ("p_materials", "Rare materials", "Planet"),
     ("p_footfall", "First footfall", "Planet"), ("p_species", "Species + samples", "Planet"),
@@ -221,6 +227,7 @@ class Plugin:
                 logger.warning(f"Reading journal failed: {e}")
         logger.info(f"{len(files)} journals read")
         self.reload_route()
+        self.reload_market()
         try:
             with open(os.path.join(d, "Status.json"), "r", encoding="utf-8") as f:
                 self.state.status(json.load(f))
@@ -232,6 +239,10 @@ class Plugin:
         if route is not None:
             self.state.route = route
             self.dirty = True
+
+    def reload_market(self):
+        self.state.set_market(exo_core.load_json(os.path.join(self.journal_dir(), "Market.json")))
+        self.dirty = True
 
     # ---------------- overlay ----------------
     def build_overlay(self):
@@ -713,6 +724,42 @@ class Plugin:
                 cv.create_line(x + s // 2, cy - s // 2 + 3, x + s // 2, cy + s // 2, fill=col)
             return f
 
+        def i_station(col):
+            def f(x):
+                r = ic // 2
+                cx0 = x + r
+                cv.create_polygon(cx0, cy - r, cx0 + r, cy, cx0, cy + r, cx0 - r, cy, outline=col, fill="", width=2)
+                cv.create_rectangle(cx0 - r // 3, cy - 2, cx0 + r // 3, cy + 2, fill=col, outline="")
+            return f
+
+        def i_upload(col):
+            def f(x):
+                s_ = ic - 2
+                cv.create_line(x + 2, cy + s_ // 2 - 2, x + s_, cy + s_ // 2 - 2, fill=col, width=2)
+                cv.create_line(x + s_ // 2 + 1, cy + s_ // 2 - 6, x + s_ // 2 + 1, cy - s_ // 2 + 4, fill=col, width=2)
+                cv.create_polygon(x + s_ // 2 - 5, cy - s_ // 2 + 6, x + s_ // 2 + 7, cy - s_ // 2 + 6,
+                                  x + s_ // 2 + 1, cy - s_ // 2, fill=col, outline="")
+            return f
+
+        def i_shield(col):
+            def f(x):
+                w, h = ic - 4, ic
+                x1 = x + 2
+                cv.create_polygon(x1, cy - h // 2 + 2, x1 + w, cy - h // 2 + 2, x1 + w, cy + 1,
+                                  x1 + w // 2, cy + h // 2, x1, cy + 1, outline=col, fill="", width=2)
+                cv.create_line(x1 + w // 2, cy - h // 2 + 5, x1 + w // 2, cy + h // 2 - 4, fill=col)
+            return f
+
+        def i_wrench(col):
+            def f(x):
+                r = ic // 2
+                cx0 = x + r
+                hx, hy = cx0 + r // 3, cy - r // 3          # head of the wrench
+                cv.create_line(cx0 - r + 3, cy + r - 3, hx, hy, fill=col, width=4)
+                cv.create_line(hx, hy, hx - 1, cy - r + 1, fill=col, width=3)   # jaw 1
+                cv.create_line(hx, hy, cx0 + r - 1, hy + 1, fill=col, width=3)  # jaw 2
+            return f
+
         def i_arrow(col, angle):
             import math as _m
             P_ = pal
@@ -873,12 +920,78 @@ class Plugin:
                 tile("m_active", i_target(pal["good"]), title, " · ".join(bits), bc=pal["title"],
                      sc=pal["warn"] if urgent else pal["good"], bf=f_bigtext)
         pal = base_pal
+        # ---- station (while docked) ----
+        si = hd.get("station")
+        if si and self.settings.get("show_station", True):
+            pal = palette(self.settings.get("station_accent", "#c59bff"), STATION_BG)
+            pal["good"] = "#9dffb0"
+            tiles.append(("ROW", pal, "station"))
+            name = si["name"] if len(si["name"]) <= 24 else si["name"][:23] + "…"
+            bits = [exo_core.station_type_label(si["type"])]
+            if si["pad"]:
+                bits.append(f"PAD {si['pad']}")
+            if si["dist_ls"]:
+                bits.append(f"{si['dist_ls']:,.0f} LS")
+            tile("s_name", i_station(pal["accent"]), name, " · ".join(bits), bf=f_bigtext)
+            h = si["has"]
+            uc = ("UC ✔" if h["uc"] else "UC ✘")
+            vg = ("VISTA ✔" if h["vg"] else "VISTA ✘")
+            if si["sell_here"]:
+                tile("s_sell", i_upload(pal["good"]), f"{exo_core.fmt_cr(si['sell_here'])} CR",
+                     f"SELL HERE · {uc} · {vg}", bc=pal["good"], sc=pal["good"])
+            elif si["carto"] or si["bio"]:
+                tile("s_sell", i_upload(pal["warn"]), "NO SALE", f"{uc} · {vg}", bc=pal["warn"])
+            else:
+                tile("s_sell", i_upload(pal["accent"]), "—", f"{uc} · {vg}")
+            svc = [("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"]), ("SHIP", h["shipyard"]),
+                   ("OUTF", h["outfitting"]), ("MAT", h["mattrader"]), ("TECH", h["techbroker"]),
+                   ("IF", h["factors"]), ("BM", h["blackmarket"])]
+            cw_s = sum(f_code.measure(t) + 10 for t, _ in svc) + 4
+            P_ = pal
+
+            def draw_services(x, svc=svc, P_=P_):
+                xx = x
+                for t, on in svc:
+                    w = f_code.measure(t) + 6
+                    col = P_["title"] if on else P_["faint"]
+                    cv.create_rectangle(xx, cy - 9, xx + w, cy + 9, outline=P_["accent"] if on else P_["faint"])
+                    cv.create_text(xx + w // 2, cy, text=t, font=f_code, fill=col)
+                    xx += w + 4
+            tile("s_services", None, None, None, custom=draw_services, cw=cw_s)
+            if si["faction"]:
+                fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
+                fb = [x.upper() for x in (si["allegiance"], si["government"], si["faction_state"] or si["economy"]) if x]
+                tile("s_faction", i_shield(pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
+            hull, fm = si["hull"], si["fuel_missing"]
+            if hull is not None or fm is not None:
+                parts = []
+                warn = False
+                if fm is not None:
+                    parts.append(f"REFUEL {fm:.0f}T" if fm >= 0.5 else "TANK FULL")
+                    warn = warn or (fm >= 0.5 and not h["refuel"])
+                big = f"HULL {hull * 100:.0f}%" if hull is not None else "SHIP"
+                hcol = None
+                if hull is not None and hull < 0.995:
+                    hcol = pal["warn"] if (hull < 0.5 or not h["repair"]) else pal["title"]
+                    parts.append("REPAIR HERE" if h["repair"] else "NO REPAIR")
+                tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
+                     sc=pal["warn"] if warn else None)
+            cg = si.get("cargo")
+            if cg:
+                if cg["priced"] and cg["value"]:
+                    small = f"{cg['sellable']}T SELLABLE" + (f" · {cg['no_demand']}T NO DEMAND" if cg["no_demand"] else "")
+                    tile("s_cargo", i_box(pal["accent"]), f"{exo_core.fmt_cr(cg['value'])} CR", small)
+                elif cg["priced"]:
+                    tile("s_cargo", i_box(pal["warn"]), f"{cg['count']}T", "CARGO · NO DEMAND HERE", sc=pal["warn"])
+                else:
+                    tile("s_cargo", i_box(pal["accent"]), f"{cg['count']}T", "CARGO · OPEN MARKET FOR PRICES")
+        pal = base_pal
         # ---- planet ----
         pl = hd.get("planet")
         if pl:
             pal = palette(self.settings.get("planet_accent", "#4fd46a"), PLANET_BG)
             BIO = "#d9ff8f"   # lighter lime so bio stands out in the green row
-            tiles.append(("ROW", pal))  # separator
+            tiles.append(("ROW", pal, "planet"))  # separator
             g = f"{pl['gravity']:.2f}G" if pl["gravity"] is not None else pl["name"]
             gcol = pal["warn"] if (pl["gravity"] or 0) > 2.5 else None
             tile("p_gravity", i_planet(pal["accent"], pl["landed"]), g, pl["name"].upper()[:14] + (" · LANDED" if pl["landed"] else ""),
@@ -986,6 +1099,8 @@ class Plugin:
         order = sorted(range(len(rows)), key=lambda k: (k > 0, row_kinds[k] == "missions", k))
         rows = [rows[k] for k in order]
         row_pals = [row_pals[k] for k in order]
+        row_kinds = [row_kinds[k] for k in order]
+        self.row_boxes = []   # (kind, x, y, w, h) per drawn row, for screenshots/tests
 
         def tw(t):
             icon, big, small, bc, scol, custom, cw, bf = t
@@ -1012,6 +1127,7 @@ class Plugin:
             x0 = (W - rw) // 2
             y0 = ri_ * H  # rows touch: no vertical gap
             ycy = y0 + cy_base
+            self.row_boxes.append((row_kinds[ri_], x0, y0, rw, H))
             # background: trapezoid with slanted lower corners (HUD style)
             cv.create_polygon(x0, y0, x0 + rw, y0, x0 + rw - sl, y0 + H, x0 + sl, y0 + H, fill=rp["bg"], outline="")
             cv.create_line(x0 + sl, y0 + H - 1, x0 + rw - sl, y0 + H - 1, fill=rp["line"])
@@ -1119,6 +1235,11 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
             if P.root is not None:
                 P.root.after(1500, P.reload_route)  # once more, in case the file is written slightly later
             P.dirty = True
+        if entry.get("event") == "Market":
+            P.reload_market()   # prices are in Market.json, not in the event
+        if entry.get("event") in ("Docked", "Undocked", "DockingGranted", "Cargo", "HullDamage",
+                                  "RepairAll", "Repair", "Loadout", "RefuelAll", "RefuelPartial"):
+            P.dirty = True
     except Exception as e:
         logger.exception(f"journal_entry error on {entry.get('event')}: {e}")
 
@@ -1143,8 +1264,10 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_route": tk.BooleanVar(value=s.get("show_route", True)),
         "show_unsold": tk.BooleanVar(value=s.get("show_unsold", True)),
         "show_missions": tk.BooleanVar(value=s.get("show_missions", True)),
+        "show_station": tk.BooleanVar(value=s.get("show_station", True)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
+        "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
         "planet_accent": tk.StringVar(value=s.get("planet_accent", "#4fd46a")),
         "width": tk.StringVar(value=str(s.get("width", 400))),
         "only_when_game_focused": tk.BooleanVar(value=s["only_when_game_focused"]),
@@ -1166,7 +1289,8 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("show_planet", "Show planet row"), ("show_route", "Show route info (jumps, ly, fuel, scoop)"),
                       ("only_when_game_focused", "Only show when Elite has focus"),
                       ("hide_on_maps", "Hide on galaxy/system map"),
-                      ("show_missions", "Show mission row (only with active missions)")]:
+                      ("show_missions", "Show mission row (only with active missions)"),
+                      ("show_station", "Show station row (only while docked)")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10); r += 1
     Lbl(frame, text="Layout").grid(row=r, column=0, sticky="w", padx=10)
     ttk.Combobox(frame, textvariable=P.vars["layout"], values=["bar", "panels"], state="readonly", width=10).grid(
@@ -1177,14 +1301,15 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("alpha", "Opacity (0.2 - 1.0)"), ("width", "Panels: width (px)"),
                       ("accent", "Main colour (hex, default #ff7100)"),
                       ("mission_accent", "Mission colour (hex, default #3fb6ff)"),
+                      ("station_accent", "Station colour (hex, default #c59bff)"),
                       ("planet_accent", "Planet colour (hex, default #4fd46a)")]:
         Lbl(frame, text=text).grid(row=r, column=0, sticky="w", padx=10)
         ttk.Entry(frame, textvariable=P.vars[key], width=8).grid(row=r, column=1, sticky="w"); r += 1
-    # tiles on/off, in three columns, one per bar row
+    # tiles on/off, one column per bar row
     tf = F(frame)
     tf.grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 0)); r += 1
     tiles_cfg = s.get("tiles", {})
-    for col, group in enumerate(("Main bar", "Missions", "Planet")):
+    for col, group in enumerate(("Main bar", "Station", "Planet", "Missions")):
         Lbl(tf, text=f"Tiles: {group}").grid(row=0, column=col, sticky="w", padx=(0, 18))
         rr = 1
         for key, label, grp in TILES:
@@ -1205,7 +1330,7 @@ def prefs_changed(cmdr, is_beta):
         try:
             if key.startswith("tile:"):
                 s.setdefault("tiles", {})[key[5:]] = bool(var.get())
-            elif key in ("accent", "mission_accent", "planet_accent"):
+            elif key in ("accent", "mission_accent", "planet_accent", "station_accent"):
                 v = var.get().strip()
                 s[key] = v if re.fullmatch(r"#[0-9a-fA-F]{6}", v) else DEFAULTS[key]
             elif key == "layout":

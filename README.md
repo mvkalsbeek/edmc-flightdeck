@@ -1,6 +1,6 @@
 # EDMC FlightDeck
 
-An [EDMarketConnector](https://github.com/EDCD/EDMarketConnector) (EDMC) plugin for **Elite Dangerous: Odyssey** that shows a compact, HUD-styled dashboard bar at the top centre of your screen. It covers exploration, exobiology, routes and fuel, missions, and the planet you are on.
+An [EDMarketConnector](https://github.com/EDCD/EDMarketConnector) (EDMC) plugin for **Elite Dangerous: Odyssey** that shows a compact, HUD-styled dashboard bar at the top centre of your screen. It covers exploration, exobiology, routes and fuel, stations, missions, and the planet you are on.
 
 ![Full dashboard: main bar, planet row and mission row](docs/screenshots/bar-full.png)
 
@@ -10,7 +10,11 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 ## Features
 
+Each topic gets its own row. Rows only appear when they are relevant, and every tile can be switched off.
+
 ### Main bar (orange)
+![Main bar](docs/screenshots/row-main.png)
+
 | Tile | What it shows |
 |---|---|
 | **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet. This is what you would lose if your ship is destroyed. Exobiology is exact. Cartographics is a conservative estimate. |
@@ -28,20 +32,42 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 ![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
 
-### Planet row (green, appears near or on a planet)
-* Gravity (red above 2.5 g), temperature, atmosphere and pressure.
-* **Solar day** length, calculated from rotation *and* the orbit around the star, plus the orbital period. Tidally locked and retrograde bodies are marked.
-* **Local time** and time until sunrise or sunset, after a one-time calibration (see below).
-* **First footfall** badge. Exobiology is worth ×5 there.
-* Species on the planet with 3 sample pips each, the exobiology value collected so far, and the value still in progress.
-* **Sample distance and compass**: distance to your previous sample of the current species against the genus' minimum colony distance, plus an arrow pointing to that sample relative to your heading.
-* Optional: rare materials (grade 3 and 4).
+### Station row (purple, only while docked)
+![Station row](docs/screenshots/row-station.png)
+
+| Tile | What it shows |
+|---|---|
+| **Station** | Station name, type, your landing pad and the distance from the star. |
+| **Sell here** | How much of your unsold data you can sell at this station, and whether it has Universal Cartographics (`UC`) and Vista Genomics (`VISTA`). It turns red with `NO SALE` if you carry data that this station cannot buy. |
+| **Services** | Refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
+| **Faction** | Controlling faction, allegiance, government and faction state (or economy). |
+| **Hull / refuel** | Hull integrity, how many tonnes of fuel you need to fill the tank, and whether you can repair here. |
+| **Cargo** | Value of your non-mission cargo at this market and how much has no demand. Prices appear after you open the commodity market. |
+
+### Planet row (green, near or on a planet)
+![Planet row](docs/screenshots/row-planet.png)
+
+| Tile | What it shows |
+|---|---|
+| **Gravity** | Surface gravity (red above 2.5 g) and whether you are landed. |
+| **Temperature** | Surface temperature, atmosphere and pressure. |
+| **Local time** | Local solar time and time until sunrise or sunset, after a one-time calibration (see below). |
+| **Solar day** | Length of a day, calculated from rotation *and* the orbit around the star, plus the orbital period. Tidally locked and retrograde bodies are marked. |
+| **Rare materials** | Grade 3 and 4 materials on the body. Off by default. |
+| **First footfall** | Shown when nobody has set foot here yet. Exobiology is worth ×5. |
+| **Species** | Each species on the planet with 3 sample pips. Unknown species show as `????`. |
+| **Exobio** | Exobiology value collected so far, the value still in progress and the estimate for the rest. |
+| **Sample distance** | Distance to your previous sample of the current species against the genus' minimum colony distance, with a compass arrow pointing to that sample. |
 
 ### Mission row (blue, only with active missions, always at the bottom)
-* Next mission to expire, with a countdown. It turns red under 1 hour.
-* Destination systems. It shows `✔ IN THIS SYSTEM` or `✔ TURN IN HERE` when relevant.
-* Mission cargo and passengers. It warns about wanted passengers and illegal cargo.
-* Details for the **active mission**: the one going to your FSD target, your route destination or your current system.
+![Mission row](docs/screenshots/row-missions.png)
+
+| Tile | What it shows |
+|---|---|
+| **Next expiry** | The next mission to expire, with a countdown. It turns red under 1 hour. |
+| **Destinations** | Number of destination systems. It shows `✔ IN THIS SYSTEM` or `✔ TURN IN HERE` when relevant. |
+| **Mission cargo** | Mission cargo and passengers. It warns about wanted passengers and illegal cargo. |
+| **Active mission** | Details for the mission going to your FSD target, your route destination or your current system. |
 
 ### Species prediction
 For planets with bio signals, the plugin predicts which species can grow there. It uses atmosphere, temperature, gravity, body type and volcanism. If you have done a DSS, it only uses the genera that the DSS found. The prediction is a value **range** that tells you whether landing is worth it. The rules are approximate.
@@ -64,7 +90,7 @@ Open **EDMC → Settings → FlightDeck**:
 
 * Every tile can be switched on or off.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
-* Colours of the main, mission and planet rows. Change them if you recoloured your HUD.
+* Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.
 
 Settings are stored in `FlightDeck/settings.json`.
