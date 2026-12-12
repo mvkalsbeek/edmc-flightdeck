@@ -1491,6 +1491,8 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "atmo": bool(b.atmo), "landable": b.landable,
             "first_disc": b.scanned and not b.was_discovered,
             "first_footfall": b.scanned and not b.was_footfalled and b.landable,
+            # True: nobody landed yet, False: footfall taken, None: unknown / not landable
+            "footfall": (not b.was_footfalled) if (b.scanned and b.landable) else None,
             "bio": max(b.bio_count, len(b.species)),
             "done": sum(1 for s in species if s["stage"] >= 3),
             "species": species, "sample": sample,

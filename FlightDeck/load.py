@@ -79,7 +79,7 @@ LONG_LABELS = {
     "bio": "BIO SIGNALS", "est_best": "BEST BIO BODY", "value": "SYSTEM VALUE", "route": "JUMPS LEFT",
     "boost": "BOOST STARS", "fuel": "FUEL", "missions": "MISSIONS", "m_dest": "DESTINATIONS",
     "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "s_ship": "HULL", "s_cargo": "CARGO VALUE", "cargo": "CARGO",
-    "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY", "p_footfall": "FIRST FOOTFALL",
+    "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY",
     "p_exobio": "EXOBIOLOGY",
 }
 
@@ -1289,8 +1289,8 @@ class Plugin:
             if pl.get("rare"):
                 txt = " · ".join(f"{exo_core.ELEMENT_SYMBOL.get(n.lower(), n[:2])} {p:.1f}%" for n, p in pl["rare"])
                 tile("p_materials", i_hex(pal["accent"]), txt, "RARE MATERIALS")
-            if pl["first_footfall"]:
-                tile("p_footfall", i_foot(pal["good"]), "×5", "", bc=pal["good"], sc=pal["good"])
+            if pl.get("footfall"):   # only when nobody has landed here yet
+                tile("p_footfall", i_foot(pal["good"]), "FIRST FOOTFALL!", "", bc=pal["good"], bf=f_bigtext)
             if pl["species"] or pl["bio"]:
                 # species as codes with 3 pips
                 sp_list = pl["species"][:6]

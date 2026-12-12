@@ -192,6 +192,15 @@ def test_target_station():
     assert st.station_info() is None
 
 
+def test_footfall_state():
+    st = build()
+    assert c.hud_data(st)["planet"]["footfall"] is True
+    st.bodies[1].was_footfalled = True
+    assert c.hud_data(st)["planet"]["footfall"] is False
+    st.bodies[1].landable = False
+    assert c.hud_data(st)["planet"]["footfall"] is None
+
+
 def test_route_boost_stars():
     st = build()
     st.route = fx.navroute()
