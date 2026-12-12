@@ -119,6 +119,7 @@ See [AGENTS.md](AGENTS.md) for the architecture, conventions and how to test.
 
 ```bash
 python -m pytest -q                 # or: python tests/test_core.py
+python -m flake8                    # style check (settings in setup.cfg)
 xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py   # regenerate screenshots
 ```
 

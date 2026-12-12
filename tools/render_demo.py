@@ -18,7 +18,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "FlightDeck"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-import exo_core as c  # noqa: E402
 import fixtures as fx  # noqa: E402
 import load  # noqa: E402
 

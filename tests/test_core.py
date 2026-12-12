@@ -161,6 +161,7 @@ def test_route_boost_stars():
 def test_new_species_log_discards_unfinished_one():
     st = build()
     b = st.bodies[1]
+
     def scan(minute, kind, species, genus):
         st.journal({"timestamp": fx.ts(minute), "event": "ScanOrganic", "ScanType": kind, "Body": 1,
                     "SystemAddress": fx.SYS_A["addr"], "Species_Localised": species, "Genus_Localised": genus})

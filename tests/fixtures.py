@@ -37,7 +37,8 @@ def planet_scan(sys, minute, body_id, suffix, cls="High metal content body", atm
             "TidalLock": tidal, "TerraformState": terraform, "PlanetClass": cls, "Atmosphere": atmo,
             "AtmosphereType": atmo_type, "Volcanism": volcanism, "MassEM": mass, "Radius": 2_000_000.0,
             "SurfaceGravity": gravity_g * 9.80665, "SurfaceTemperature": temp, "SurfacePressure": 1500.0,
-            "Landable": landable, "Materials": [{"Name": "iron", "Percent": 20.0}, {"Name": "polonium", "Percent": 1.1}],
+            "Landable": landable,
+            "Materials": [{"Name": "iron", "Percent": 20.0}, {"Name": "polonium", "Percent": 1.1}],
             "OrbitalPeriod": orbit, "RotationPeriod": rotation, "WasDiscovered": discovered,
             "WasMapped": False, "WasFootfalled": footfalled}
 
@@ -116,7 +117,8 @@ def missions():
          "Deliver 8 units of Gold", "Commodity_Localised": "Gold", "Count": 8, "DestinationSystem":
          SYS_A["name"], "DestinationStation": "Demo Station", "Expiry": _in(47),
          "Reward": 1200000, "MissionID": 2},
-        {"timestamp": ts(1), "event": "Cargo", "Vessel": "Ship", "Inventory": [{"Name": "gold", "Count": 8, "MissionID": 2}]},
+        {"timestamp": ts(1), "event": "Cargo", "Vessel": "Ship",
+         "Inventory": [{"Name": "gold", "Count": 8, "MissionID": 2}]},
     ]
 
 

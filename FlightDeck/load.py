@@ -138,9 +138,11 @@ def pick_family(root, wanted, fallbacks):
 TILES = [  # (key, label in settings, row)
     ("unsold", "Unsold data (CR)", "Main bar"), ("star", "Star / scoopable", "Main bar"),
     ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
-    ("bio", "Bio signals", "Main bar"), ("bio_list", "Bio bodies (value list)", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
+    ("bio", "Bio signals", "Main bar"), ("bio_list", "Bio bodies (value list)", "Main bar"),
+    ("est_best", "Best bio estimate", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
-    ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"), ("scoop_timer", "Scoop timer", "Main bar"),
+    ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
+    ("scoop_timer", "Scoop timer", "Main bar"),
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
@@ -148,7 +150,8 @@ TILES = [  # (key, label in settings, row)
     ("s_services", "Services", "Station"), ("s_faction", "Faction/allegiance", "Station"),
     ("s_ship", "Hull/refuel", "Station"), ("s_cargo", "Cargo value here", "Station"),
     ("p_gravity", "Gravity", "Planet"), ("p_temp", "Temperature/atmosphere", "Planet"),
-    ("p_day", "Day length/orbit", "Planet"), ("p_localtime", "Local time (after calibration)", "Planet"), ("p_materials", "Rare materials", "Planet"),
+    ("p_day", "Day length/orbit", "Planet"), ("p_localtime", "Local time (after calibration)", "Planet"),
+    ("p_materials", "Rare materials", "Planet"),
     ("p_footfall", "First footfall", "Planet"), ("p_species", "Species + samples", "Planet"),
     ("p_exobio", "Exobio value/estimate", "Planet"), ("p_sample", "Sample distance/compass", "Planet"),
 ]
@@ -284,7 +287,8 @@ class Plugin:
         self.canvas = tk.Canvas(self.top, bg=TRANSPARENT, highlightthickness=0, bd=0)
         self.canvas.pack()
         self.head_family = pick_family(self.root, "Orbitron", ["Bahnschrift", "Segoe UI"])
-        self.body_family = pick_family(self.root, "Saira SemiCondensed", ["Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI"])
+        self.body_family = pick_family(self.root, "Saira SemiCondensed",
+                                       ["Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI"])
         self.body_bold_family = pick_family(self.root, "Saira SemiCondensed SemiBold", [self.body_family])
         self.top.geometry(f"+{int(self.settings['x'])}+{int(self.settings['y'])}")
         self.top.after(200, self.make_click_through)
@@ -621,7 +625,8 @@ class Plugin:
                 cv.create_oval(cx0 - r * 0.6, cy - r * 0.36, cx0 + r * 0.6, cy + r * 0.36, outline=P_["line"])
                 cv.create_oval(cx0 - 3, cy - 3, cx0 + 3, cy + 3, fill=star_col, outline="")
                 cv.create_oval(cx0 + r - 3, cy - 2, cx0 + r + 2, cy + 3, fill=col, outline="")
-                cv.create_oval(cx0 - r * 0.45 - 2, cy - r * 0.3 - 2, cx0 - r * 0.45 + 2, cy - r * 0.3 + 2, fill=col, outline="")
+                ox, oy = cx0 - r * 0.45, cy - r * 0.3
+                cv.create_oval(ox - 2, oy - 2, ox + 2, oy + 2, fill=col, outline="")
             return f
 
         def i_leaf_q(col):
@@ -675,7 +680,8 @@ class Plugin:
                 cv.create_line(x1, cy + h // 2, x1 + w, cy + h // 2, fill=col, width=2)
                 cv.create_line(x1 + 2, cy - h // 2, x1 + w - 2, cy + h // 2, fill=col, width=2)
                 cv.create_line(x1 + w - 2, cy - h // 2, x1 + 2, cy + h // 2, fill=col, width=2)
-                cv.create_polygon(x1 + w // 2 - 3, cy + h // 2 - 2, x1 + w // 2 + 3, cy + h // 2 - 2, x1 + w // 2, cy + 3,
+                cv.create_polygon(x1 + w // 2 - 3, cy + h // 2 - 2, x1 + w // 2 + 3, cy + h // 2 - 2,
+                                  x1 + w // 2, cy + 3,
                                   fill=col, outline="")
             return f
 
@@ -708,7 +714,8 @@ class Plugin:
                 cv.create_polygon(cx0, cy - r, cx0 + r, cy, cx0, cy + r, cx0 - r, cy, outline=col, fill="", width=2)
                 cv.create_oval(cx0 - 3, cy - 3, cx0 + 3, cy + 3, fill=col, outline="")
                 for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
-                    cv.create_line(cx0 + dx * (r + 1), cy + dy * (r + 1), cx0 + dx * (r + 4), cy + dy * (r + 4), fill=col)
+                    cv.create_line(cx0 + dx * (r + 1), cy + dy * (r + 1), cx0 + dx * (r + 4), cy + dy * (r + 4),
+                                   fill=col)
             return f
 
         def i_thermo(col, temp):
@@ -725,13 +732,15 @@ class Plugin:
             def f(x):
                 r = ic // 2 - 1
                 cx0 = x + r + 1
-                cv.create_arc(cx0 - r, cy - r, cx0 + r, cy + r, start=110, extent=300, style="arc", outline=col, width=2)
+                cv.create_arc(cx0 - r, cy - r, cx0 + r, cy + r, start=110, extent=300, style="arc",
+                              outline=col, width=2)
                 cv.create_polygon(cx0 - 2, cy - r - 4, cx0 + 5, cy - r, cx0 - 2, cy - r + 4, fill=col, outline="")
                 cv.create_oval(cx0 - 2, cy - 2, cx0 + 2, cy + 2, fill=col, outline="")
             return f
 
         def i_hex(col):
             import math as _m
+
             def f(x):
                 r = ic // 2
                 cx0 = x + r
@@ -991,7 +1000,6 @@ class Plugin:
             nx = mi.get("next")
             if nx and nx.get("left") is not None:
                 urgent = nx["left"] < 3600
-                dest = (nx["dest_sys"] or "").upper()
                 tile("m_expiry", i_hourglass(pal["warn"] if urgent else pal["accent"]), exo_core.fmt_dur(nx["left"]),
                      "",
                      bc=pal["warn"] if urgent else None, sc=pal["warn"] if urgent else None)
@@ -1050,7 +1058,8 @@ class Plugin:
             tile("s_name", i_station(pal["accent"]), name, " · ".join(bits), bf=f_bigtext)
             h = si["has"]
             # what you carry but cannot sell here
-            miss = [w for w, amt, ok_ in (("UC", si["carto"], h["uc"]), ("VISTA", si["bio"], h["vg"])) if amt and not ok_]
+            carried = (("UC", si["carto"], h["uc"]), ("VISTA", si["bio"], h["vg"]))
+            miss = [w for w, amt, ok_ in carried if amt and not ok_]
             if si["sell_here"]:
                 tile("s_sell", i_upload(pal["good"]), exo_core.fmt_cr(si["sell_here"]),
                      ("NO " + "/".join(miss)) if miss else "", bc=pal["good"], sc=pal["warn"])
@@ -1185,7 +1194,8 @@ class Plugin:
                 else:
                     if pv and pv[1] > 0 and pl["done"] < pl["bio"]:
                         small += f" ≈{exo_core.fmt_cr(pv[1])}"
-                    tile("p_exobio", i_vial(pl["done"] / pl["bio"] if pl["bio"] else 0, BIO), exo_core.fmt_cr(val), small,
+                    frac = pl["done"] / pl["bio"] if pl["bio"] else 0
+                    tile("p_exobio", i_vial(frac, BIO), exo_core.fmt_cr(val), small,
                          bc=BIO if val else pal["title"])
             smp = pl["sample"]
             if smp:
@@ -1424,7 +1434,8 @@ def plugin_prefs(parent, cmdr, is_beta):
     Chk = nb.Checkbutton if nb else ttk.Checkbutton
     Lbl = nb.Label if nb else ttk.Label
     r = 0
-    Lbl(frame, text=f"FlightDeck v{VERSION}").grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 4)); r += 1
+    Lbl(frame, text=f"FlightDeck v{VERSION}").grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 4))
+    r += 1
     for key, text in [("enabled", "Show overlay"), ("show_system", "Show system info"),
                       ("show_planet", "Show planet row"), ("show_route", "Show route info (jumps, ly, fuel, scoop)"),
                       ("only_when_game_focused", "Only show when Elite has focus"),
@@ -1432,14 +1443,18 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("show_missions", "Show mission row (only with active missions)"),
                       ("show_station", "Show station row (only while docked)"),
                       ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
-        Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10); r += 1
+        Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
+        r += 1
     Lbl(frame, text="Layout").grid(row=r, column=0, sticky="w", padx=10)
     ttk.Combobox(frame, textvariable=P.vars["layout"], values=["bar", "panels"], state="readonly", width=10).grid(
-        row=r, column=1, sticky="w"); r += 1
+        row=r, column=1, sticky="w")
+    r += 1
     Lbl(frame, text="Hardpoints deployed").grid(row=r, column=0, sticky="w", padx=10)
     ttk.Combobox(frame, textvariable=P.vars["combat_mode"], values=["dim", "hide", "off"], state="readonly",
-                 width=10).grid(row=r, column=1, sticky="w"); r += 1
-    for key, text in [("bar_y", "Bar: offset from top (px)"), ("bar_x_offset", "Bar: horizontal offset from centre (px)"),
+                 width=10).grid(row=r, column=1, sticky="w")
+    r += 1
+    for key, text in [("bar_y", "Bar: offset from top (px)"),
+                      ("bar_x_offset", "Bar: horizontal offset from centre (px)"),
                       ("bar_margin", "Bar: extra margin vs. row below (px)"),
                       ("x", "Panels: position X (px)"), ("y", "Panels: position Y (px)"), ("font_size", "Font size"),
                       ("alpha", "Opacity (0.2 - 1.0)"), ("width", "Panels: width (px)"),
@@ -1448,10 +1463,12 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("station_accent", "Station colour (hex, default #c59bff)"),
                       ("planet_accent", "Planet colour (hex, default #4fd46a)")]:
         Lbl(frame, text=text).grid(row=r, column=0, sticky="w", padx=10)
-        ttk.Entry(frame, textvariable=P.vars[key], width=8).grid(row=r, column=1, sticky="w"); r += 1
+        ttk.Entry(frame, textvariable=P.vars[key], width=8).grid(row=r, column=1, sticky="w")
+        r += 1
     # tiles on/off, one column per bar row
     tf = F(frame)
-    tf.grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 0)); r += 1
+    tf.grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 0))
+    r += 1
     tiles_cfg = s.get("tiles", {})
     for col, group in enumerate(("Main bar", "Station", "Planet", "Missions")):
         Lbl(tf, text=f"Tiles: {group}").grid(row=0, column=col, sticky="w", padx=(0, 18))

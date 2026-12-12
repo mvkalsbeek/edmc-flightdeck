@@ -239,7 +239,6 @@ def fmt_range(lo: float, hi: float) -> str:
         return f"{v/1e3:.0f}k"
     if lo >= hi:
         return fmt_cr(hi)
-    unit = "M" if hi >= 1e6 else ""
     if hi >= 1e6 and lo >= 1e6:
         return f"{short(lo)}–{short(hi)}M"
     return f"{fmt_cr(lo)}–{fmt_cr(hi)}"
@@ -315,8 +314,9 @@ class Body:
         if self.is_star:
             return star_value(self.cls, self.mass, not self.was_discovered)
         mapped = self.mapped or assume_mapped
+        efficient = self.efficient or (assume_mapped and not self.mapped)
         return planet_value(self.cls, self.mass, self.terraformable, not self.was_discovered,
-                            mapped, mapped and not self.was_mapped, self.efficient or (assume_mapped and not self.mapped))
+                            mapped, mapped and not self.was_mapped, efficient)
 
     def worth_mapping(self):
         if self.is_star or not self.scanned or self.mapped:
@@ -471,7 +471,8 @@ class ExoState:
                         sold += v
                         del self.unsold_bio[i]
                         break
-            self.last_sale = ("bio", sold, sum((bd.get("Value", 0) + bd.get("Bonus", 0)) for bd in e.get("BioData") or []))
+            paid = sum((bd.get("Value", 0) + bd.get("Bonus", 0)) for bd in e.get("BioData") or [])
+            self.last_sale = ("bio", sold, paid)
         self._missions_event(ev, e)
         self._station_event(ev, e)
 
@@ -582,7 +583,7 @@ class ExoState:
             sp = e.get("Species_Localised") or e.get("Species", "?")
             genus = e.get("Genus_Localised") or e.get("Genus", "")
             rec = b.species.setdefault(sp, {"genus": genus, "stage": 0, "samples": [],
-                                             "variant": e.get("Variant_Localised", "")})
+                                            "variant": e.get("Variant_Localised", "")})
             st = e.get("ScanType")
             if st == "Log":
                 # the game keeps only one species in progress: logging a new one
@@ -781,7 +782,8 @@ class ExoState:
             self.mission_cargo = {}
             for it in e.get("Inventory") or []:
                 if it.get("MissionID"):
-                    self.mission_cargo[it["MissionID"]] = self.mission_cargo.get(it["MissionID"], 0) + int(it.get("Count", 0))
+                    mid = it["MissionID"]
+                    self.mission_cargo[mid] = self.mission_cargo.get(mid, 0) + int(it.get("Count", 0))
         elif ev == "Docked" or (ev == "Location" and e.get("Docked")):
             self.docked_station = e.get("StationName", "")
         elif ev == "Location":
@@ -969,9 +971,10 @@ class ExoState:
         info["next_scoop"] = nxt
         # FSD boost stars on the route ahead: neutron stars (N) and white dwarfs (D*)
         cls_ahead = [str(r.get("StarClass", "")) for r in ahead[1:]]
+        first = cls_ahead[0] if cls_ahead else ""
         info["boost"] = {"n": sum(1 for c in cls_ahead if c == "N"),
                          "wd": sum(1 for c in cls_ahead if c.startswith("D")),
-                         "next": cls_ahead[0] if cls_ahead and (cls_ahead[0] == "N" or cls_ahead[0].startswith("D")) else None}
+                         "next": first if (first == "N" or first.startswith("D")) else None}
         info["next_scoop_class"] = ahead[nxt].get("StarClass") if nxt else None
         fuel = self.fuel_main
         if need and fuel is not None:
@@ -986,7 +989,8 @@ class ExoState:
             info["fuel_left_at_dest"] = fuel - sum(need)
             to_next = sum(need[:nxt]) if nxt else sum(need)
             info["need_to_next_scoop"] = to_next
-            info["last_chance"] = bool(info["here_scoopable"] and (to_next > fuel or (nxt is None and sum(need) > fuel)))
+            short = to_next > fuel or (nxt is None and sum(need) > fuel)
+            info["last_chance"] = bool(info["here_scoopable"] and short)
             # short without scooping, but reachable with a full tank?
             if self.tank and nxt is None and info["here_scoopable"]:
                 info["last_scoopable"] = True
@@ -1042,7 +1046,6 @@ class ExoState:
             return [("EXPLORATION", "head", {}), ("Waiting for journal…", "dim")]
         bodies = [b for b in self.bodies.values() if b.scanned]
         if show_system:
-            sc = f" ({self.star_class})" if self.star_class else ""
             out.append(("SYSTEM", "head", {"right": self.star_class or ""}))
             out.append((self.system, "title"))
             total = self.body_count
@@ -1066,7 +1069,8 @@ class ExoState:
             parts.append(f"bio {bio_total} on {len(bio_bodies)} bodies" if bio_bodies else "no bio")
             out.append((" · ".join(parts), "good" if new else "normal"))
             value_now = sum(b.value() for b in bodies)
-            value_full = sum(b.value(assume_mapped=not b.is_star and not b.mapped and b.worth_mapping()) for b in bodies)
+            value_full = sum(b.value(assume_mapped=not b.is_star and not b.mapped and b.worth_mapping())
+                             for b in bodies)
             exo = 0
             for b in self.bodies.values():
                 for sp, r in b.species.items():
@@ -1138,7 +1142,6 @@ class ExoState:
                     known_genus.add(r["genus"])
                     val = species_value(sp, r["genus"]) * mult
                     total += val if r["stage"] >= 3 else 0
-                    mark = "✔" if r["stage"] >= 3 else f"{r['stage']}/3"
                     out.append((f"{sp} · {fmt_cr(val)}", "good" if r["stage"] >= 3 else "normal",
                                 {"pips": min(3, r["stage"])}))
                 for g in b.genuses:
