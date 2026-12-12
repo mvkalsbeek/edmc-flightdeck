@@ -765,12 +765,49 @@ class Plugin:
                 cv.create_text(x + ic // 2, cy, text="CR", font=f_cr, fill=col)
             return f
 
-        def i_box(col):
+        def i_canister(col):
+            # cargo canister: a capsule with two bands
             def f(x):
-                s = ic - 2
-                cv.create_rectangle(x + 1, cy - s // 2 + 3, x + s, cy + s // 2, outline=col, width=2)
-                cv.create_line(x + 1, cy - s // 2 + 3, x + s // 2, cy - s // 2 - 2, x + s, cy - s // 2 + 3, fill=col, width=2)
-                cv.create_line(x + s // 2, cy - s // 2 + 3, x + s // 2, cy + s // 2, fill=col)
+                w, h = ic - 8, ic
+                x1 = x + 4
+                cv.create_rectangle(x1, cy - h // 2 + 3, x1 + w, cy + h // 2 - 3, outline=col, width=2)
+                cv.create_line(x1 + 2, cy - h // 2, x1 + w - 2, cy - h // 2, fill=col, width=2)
+                cv.create_line(x1 + 2, cy + h // 2, x1 + w - 2, cy + h // 2, fill=col, width=2)
+                cv.create_line(x1, cy - 2, x1 + w, cy - 2, fill=col)
+                cv.create_line(x1, cy + 2, x1 + w, cy + 2, fill=col)
+            return f
+
+        def i_allegiance(name, col):
+            # own generic symbols per allegiance (deliberately not the game's logos)
+            import math as _m
+            a = (name or "").lower()
+
+            def f(x):
+                r = ic // 2
+                cx0 = x + r
+                if a == "federation":      # five-pointed star
+                    pts = []
+                    for k in range(10):
+                        rr = r if k % 2 == 0 else r * 0.42
+                        ang = -_m.pi / 2 + k * _m.pi / 5
+                        pts += [cx0 + rr * _m.cos(ang), cy + rr * _m.sin(ang)]
+                    cv.create_polygon(*pts, outline=col, fill="", width=2)
+                elif a == "empire":        # crown
+                    cv.create_polygon(cx0 - r + 1, cy + r - 3, cx0 - r + 1, cy - r + 4, cx0 - r // 2, cy,
+                                      cx0, cy - r + 1, cx0 + r // 2, cy, cx0 + r - 1, cy - r + 4,
+                                      cx0 + r - 1, cy + r - 3, outline=col, fill="", width=2)
+                elif a == "alliance":      # three linked nodes
+                    nodes = [(cx0, cy - r + 3), (cx0 - r + 3, cy + r - 4), (cx0 + r - 3, cy + r - 4)]
+                    for (ax, ay), (bx, by) in zip(nodes, nodes[1:] + nodes[:1]):
+                        cv.create_line(ax, ay, bx, by, fill=col, width=2)
+                    for nx, ny in nodes:
+                        cv.create_oval(nx - 3, ny - 3, nx + 3, ny + 3, fill=col, outline="")
+                elif a == "independent":   # open ring
+                    cv.create_arc(cx0 - r + 2, cy - r + 2, cx0 + r - 2, cy + r - 2, start=110, extent=320,
+                                  style="arc", outline=col, width=3)
+                else:                      # other / none: diamond
+                    cv.create_polygon(cx0, cy - r + 2, cx0 + r - 2, cy, cx0, cy + r - 2, cx0 - r + 2, cy,
+                                      outline=col, fill="", width=2)
             return f
 
         def i_station(col):
@@ -788,15 +825,6 @@ class Plugin:
                 cv.create_line(x + s_ // 2 + 1, cy + s_ // 2 - 6, x + s_ // 2 + 1, cy - s_ // 2 + 4, fill=col, width=2)
                 cv.create_polygon(x + s_ // 2 - 5, cy - s_ // 2 + 6, x + s_ // 2 + 7, cy - s_ // 2 + 6,
                                   x + s_ // 2 + 1, cy - s_ // 2, fill=col, outline="")
-            return f
-
-        def i_shield(col):
-            def f(x):
-                w, h = ic - 4, ic
-                x1 = x + 2
-                cv.create_polygon(x1, cy - h // 2 + 2, x1 + w, cy - h // 2 + 2, x1 + w, cy + 1,
-                                  x1 + w // 2, cy + h // 2, x1, cy + 1, outline=col, fill="", width=2)
-                cv.create_line(x1 + w // 2, cy - h // 2 + 5, x1 + w // 2, cy + h // 2 - 4, fill=col)
             return f
 
         def i_wrench(col):
@@ -1052,7 +1080,7 @@ class Plugin:
             if si["faction"]:
                 fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
                 fb = [x.upper()[:12] for x in (si["allegiance"], si["faction_state"]) if x]
-                tile("s_faction", i_shield(pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
+                tile("s_faction", i_allegiance(si["allegiance"], pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
             hull, fm = si["hull"], si["fuel_missing"]
             if hull is not None or fm is not None:
                 parts = []
@@ -1073,11 +1101,11 @@ class Plugin:
             if cg:
                 if cg["priced"] and cg["value"]:
                     small = f"{cg['sellable']}T" + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
-                    tile("s_cargo", i_box(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
+                    tile("s_cargo", i_canister(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
                 elif cg["priced"]:
-                    tile("s_cargo", i_box(pal["warn"]), f"{cg['count']}T", "NO DEMAND", sc=pal["warn"])
+                    tile("s_cargo", i_canister(pal["warn"]), f"{cg['count']}T", "NO DEMAND", sc=pal["warn"])
                 else:
-                    tile("s_cargo", i_box(pal["accent"]), f"{cg['count']}T", "")
+                    tile("s_cargo", i_canister(pal["accent"]), f"{cg['count']}T", "")
         pal = base_pal
         # ---- planet ----
         pl = hd.get("planet")

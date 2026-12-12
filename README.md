@@ -44,7 +44,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Station** | Station name, type, your landing pad and the distance from the star. |
 | **Sell here** | How much of your unsold data you can sell at this station, Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
-| **Faction** | Controlling faction, allegiance and faction state. |
+| **Faction** | Controlling faction, allegiance and faction state. The icon shows the allegiance: star = Federation, crown = Empire, linked nodes = Alliance, open ring = Independent, diamond = other. These are FlightDeck's own symbols, not the game's logos. |
 | **Hull / refuel** | Hull integrity and the tonnes of fuel needed to fill the tank (`+11T`). Red `NO REPAIR` if the hull is damaged and the station cannot repair. |
 | **Cargo** | Value of your non-mission cargo at this market, tonnes sellable, and tonnes without demand (`✖`). Prices appear after you open the commodity market. |
 
