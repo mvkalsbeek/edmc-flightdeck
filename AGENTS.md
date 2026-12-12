@@ -33,6 +33,13 @@ docs/screenshots/          README images (generated, synthetic data only)
 
 ## Conventions
 * **All user-visible text is English.** That covers overlay labels, settings and the EDMC panel. Overlay labels are UPPERCASE in the small font, and credits are written as `CR`.
+* **Icon language.** All icons follow the same rules, so they read as one set:
+  * Box and grid: every icon fits an `ic` x `ic` box (left edge `x`, centred on `cy`) and is drawn on a 12-unit grid with `P(x, gx, gy)` / `pts(...)` (`u = ic / 12`).
+  * One stroke weight: `SW` for every line and outline (helpers `ln`, `ring`, `box`, `poly`). Never pass another `width`.
+  * Outline style. Solid fill only for amounts (`level`), small dots (`dot`, r <= 1.5u), the warning triangle, the compass needle and the star's class colour.
+  * One colour per icon: the tile's state colour (accent, good, amber, warn). Empty or inactive structure uses the row's `faint`/`line`.
+  * Straight lines and 45/60 degree angles, square ends, no rounded corners; no text inside icons except `CR`, `!` and `?`.
+  * Check new icons on the contact sheet `docs/screenshots/icons.png` (made by `tools/render_demo.py`).
 * **Every tile has its own icon.** Icons are drawn with canvas primitives in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
 * Colours per row:
   * main = orange `#ff7100`

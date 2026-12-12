@@ -520,106 +520,130 @@ class Plugin:
             tiles.append((icon, big, small, bc or pal["title"], sc or pal["dim"], custom, cw, bf or f_big))
 
         # ---- icons ----
+        # FlightDeck icon language (see AGENTS.md): every icon sits in an ic x ic box on a 12-unit grid
+        # (u = ic / 12), is drawn with ONE stroke weight (SW), outline only. Solid fill is reserved for
+        # amounts (levels), small dots (r <= 1.5u), the warning triangle, the compass needle and the
+        # star's class colour. One colour per icon; empty/inactive structure uses the row's "faint".
+        import math as _m
+        u = ic / 12.0
+        SW = max(2, round(ic / 11))
+
+        def ln(*pts, col):
+            cv.create_line(*pts, fill=col, width=SW, joinstyle="miter")
+
+        def ring(cx0, cy0, r, col):
+            cv.create_oval(cx0 - r, cy0 - r, cx0 + r, cy0 + r, outline=col, width=SW)
+
+        def box(x1, y1, x2, y2, col):
+            cv.create_rectangle(x1, y1, x2, y2, outline=col, width=SW)
+
+        def poly(pts, col, smooth=False):
+            cv.create_polygon(*pts, outline=col, fill="", width=SW, joinstyle="miter", smooth=smooth)
+
+        def dot(cx0, cy0, r, col):
+            cv.create_oval(cx0 - r, cy0 - r, cx0 + r, cy0 + r, fill=col, outline="")
+
+        def level(x1, y1, x2, y2, frac, col):
+            """Solid fill from the bottom of the box (x1, y1)-(x2, y2) up to frac."""
+            frac = max(0.0, min(1.0, frac))
+            if frac > 0:
+                cv.create_rectangle(x1, y2 - (y2 - y1) * frac, x2, y2, fill=col, outline="")
+
+        def P(x, gx, gy):
+            """Grid point (gx, gy in 0..12) inside the icon box that starts at x."""
+            return x + gx * u, cy - ic / 2 + gy * u
+
+        def pts(x, *grid):
+            out = []
+            for gx, gy in grid:
+                out += P(x, gx, gy)
+            return out
+
         def i_star(cls, scoop):
             P_ = pal
 
             def f(x):
-                r = ic // 2 - 2
-                col = self._star_color(cls)
+                cx0, cy0 = P(x, 6, 6)
                 if scoop:
-                    cv.create_oval(x - 1, cy - r - 3, x + 2 * r + 3, cy + r + 1, outline=P_["good"])
-                cv.create_oval(x + 1, cy - r - 1, x + 2 * r + 1, cy + r - 1, fill=col, outline="")
+                    ring(cx0, cy0, 5.5 * u, P_["good"])
+                dot(cx0, cy0, 3.8 * u, self._star_color(cls))
             return f
 
         def i_gauge(frac, col):
             P_ = pal
 
             def f(x):
-                r = ic // 2
-                box = (x, cy - r, x + 2 * r, cy + r)
-                cv.create_arc(*box, start=90, extent=-359.9, style="arc", outline=P_["faint"], width=3)
+                cx0, cy0 = P(x, 6, 6)
+                r = 5 * u
+                bb = (cx0 - r, cy0 - r, cx0 + r, cy0 + r)
+                cv.create_oval(*bb, outline=P_["faint"], width=SW)
                 if frac > 0:
-                    cv.create_arc(*box, start=90, extent=-359.9 * min(1, frac), style="arc", outline=col, width=3)
-                cv.create_oval(x + r - 3, cy - 3, x + r + 3, cy + 3, fill=col, outline="")
+                    cv.create_arc(*bb, start=90, extent=-359.9 * min(1, frac), style="arc", outline=col, width=SW)
+                dot(cx0, cy0, 1.3 * u, col)
             return f
 
         def i_flag(col):
             def f(x):
-                cv.create_line(x + 3, cy + ic // 2, x + 3, cy - ic // 2, fill=col, width=2)
-                cv.create_polygon(x + 4, cy - ic // 2, x + ic - 2, cy - ic // 4, x + 4, cy, fill=col, outline="")
+                ln(*pts(x, (2.5, 11.5), (2.5, 0.5)), col=col)
+                poly(pts(x, (2.5, 1), (10.5, 3.5), (2.5, 6)), col)
             return f
+
+        LEAF = ((1, 11), (1.8, 5.5), (6.5, 1), (11, 0.8), (10.2, 6.2), (5.5, 10.4))
 
         def i_leaf(col):
             def f(x):
-                s = ic
-                cv.create_polygon(x + 2, cy + s // 2 - 2, x + s * 0.15, cy - s * 0.1, x + s * 0.55, cy - s // 2 + 1,
-                                  x + s - 2, cy - s // 2, x + s * 0.85, cy + s * 0.1, x + s * 0.45, cy + s * 0.4,
-                                  smooth=True, fill=col, outline="")
-                cv.create_line(x + 2, cy + s // 2 - 2, x + s * 0.7, cy - s * 0.25, fill=PANEL_BG, width=1)
+                poly(pts(x, *LEAF), col, smooth=True)
+                ln(*pts(x, (1, 11), (8.5, 3.5)), col=col)
             return f
 
-        def i_diamond(col):
+        def i_leaf_q(col):
             def f(x):
-                r = ic // 2
-                cv.create_polygon(x + r, cy - r, x + 2 * r, cy, x + r, cy + r, x, cy, outline=col, fill="", width=2)
-                cv.create_polygon(x + r, cy - r // 2, x + r + r // 2, cy, x + r, cy + r // 2, x + r // 2, cy,
-                                  fill=col, outline="")
+                poly(pts(x, *LEAF), col, smooth=True)
+                cv.create_text(*P(x, 6.2, 6), text="?", font=f_code, fill=col)
             return f
 
         def i_chevrons(col):
             def f(x):
-                h = ic // 2 - 1
-                for dx in (0, ic // 3 + 1):
-                    cv.create_line(x + dx, cy - h, x + dx + ic // 3, cy, x + dx, cy + h, fill=col, width=3)
+                ln(*pts(x, (1.5, 1), (6, 6), (1.5, 11)), col=col)
+                ln(*pts(x, (6.5, 1), (11, 6), (6.5, 11)), col=col)
             return f
 
         def i_fuel(frac, col):
-            P_ = pal
-
             def f(x):
-                # fuel pump; the body below the window fills up with the tank level
-                w, h = int(ic * 0.55), ic
-                x1, top, bot = x + 1, cy - h // 2, cy + h // 2
-                win = top + h // 3
-                cv.create_rectangle(x1, top, x1 + w, bot, outline=col, width=2)
-                cv.create_rectangle(x1 + 3, top + 3, x1 + w - 3, win - 2, outline=col)   # display window
-                fh = (bot - win - 3) * max(0, min(1, frac))
-                if fh > 0:
-                    cv.create_rectangle(x1 + 3, bot - 2 - fh, x1 + w - 3, bot - 2, fill=col, outline="")
-                hx = x1 + w
-                cv.create_line(hx, top + 4, hx + 4, top + 4, hx + 6, top + 8, hx + 6, bot - 6, hx + 3, bot - 3,
-                               fill=col, width=2)   # hose
-                cv.create_line(x1 - 1, bot, x1 + w + 1, bot, fill=P_["line"], width=2)
+                # fuel pump; the body below the display fills up with the tank level
+                box(*P(x, 1, 1), *P(x, 7.5, 11.5), col)
+                box(*P(x, 2.8, 2.8), *P(x, 5.7, 4.8), col)
+                level(*P(x, 2.6, 6.4), *P(x, 5.9, 10), frac, col)
+                ln(*pts(x, (7.5, 2.5), (10, 2.5), (11, 4.5), (11, 9.5), (9.5, 11)), col=col)
             return f
 
         def i_alert(col):
             def f(x):
-                s = ic
-                cv.create_polygon(x + s // 2, cy - s // 2, x + s, cy + s // 2, x, cy + s // 2, fill=col, outline="")
-                cv.create_text(x + s // 2, cy + 3, text="!", font=f_code, fill=PANEL_BG)
+                cv.create_polygon(*pts(x, (6, 0.5), (11.8, 11.5), (0.2, 11.5)), fill=col, outline="")
+                cv.create_text(*P(x, 6, 7.6), text="!", font=f_code, fill=PANEL_BG)
             return f
 
         def i_planet(col, landed):
             def f(x):
-                r = ic // 2 - 2
-                cv.create_oval(x + 3, cy - r, x + 3 + 2 * r, cy + r, outline=col, width=2,
-                               fill=col if landed else "")
-                cv.create_line(x - 1, cy + 3, x + 2 * r + 7, cy - 3, fill=col, width=2)
+                cx0, cy0 = P(x, 6, 6)
+                ring(cx0, cy0, 4 * u, col)
+                ln(*pts(x, (0, 8), (12, 4)), col=col)
+                if landed:
+                    dot(*P(x, 6, 11.3), 1.3 * u, col)
             return f
 
         def i_foot(col):
             def f(x):
-                s = ic
-                cv.create_oval(x + 2, cy - s // 2, x + s * 0.45, cy + s * 0.15, fill=col, outline="")
-                cv.create_oval(x + s * 0.5, cy - s * 0.2, x + s - 2, cy + s // 2, fill=col, outline="")
+                cv.create_oval(*P(x, 1, 1), *P(x, 5, 7.5), outline=col, width=SW)
+                cv.create_oval(*P(x, 7, 4.5), *P(x, 11, 11), outline=col, width=SW)
             return f
 
         def i_cross(col):
             def f(x):
-                r = ic // 2
-                cv.create_oval(x + 2, cy - r + 2, x + 2 * r - 2, cy + r - 2, outline=col, width=2)
-                cv.create_line(x + r, cy - r, x + r, cy + r, fill=col)
-                cv.create_line(x, cy, x + 2 * r, cy, fill=col)
+                cx0, cy0 = P(x, 6, 6)
+                ring(cx0, cy0, 4 * u, col)
+                ln(*pts(x, (6, 0), (6, 12)), col=col)
+                ln(*pts(x, (0, 6), (12, 6)), col=col)
             return f
 
         f_cr = tkfont.Font(family=self.head_family, size=size + 1, weight="bold")
@@ -630,271 +654,206 @@ class Plugin:
             P_ = pal
 
             def f(x):
-                r = ic // 2 + 1
-                cx0 = x + r
-                cv.create_oval(cx0 - r, cy - r * 0.62, cx0 + r, cy + r * 0.62, outline=P_["line"])
-                cv.create_oval(cx0 - r * 0.6, cy - r * 0.36, cx0 + r * 0.6, cy + r * 0.36, outline=P_["line"])
-                cv.create_oval(cx0 - 3, cy - 3, cx0 + 3, cy + 3, fill=star_col, outline="")
-                cv.create_oval(cx0 + r - 3, cy - 2, cx0 + r + 2, cy + 3, fill=col, outline="")
-                ox, oy = cx0 - r * 0.45, cy - r * 0.3
-                cv.create_oval(ox - 2, oy - 2, ox + 2, oy + 2, fill=col, outline="")
-            return f
-
-        def i_leaf_q(col):
-            def f(x):
-                s = ic
-                cv.create_polygon(x + 2, cy + s // 2 - 2, x + s * 0.15, cy - s * 0.1, x + s * 0.55, cy - s // 2 + 1,
-                                  x + s - 2, cy - s // 2, x + s * 0.85, cy + s * 0.1, x + s * 0.45, cy + s * 0.4,
-                                  smooth=True, fill="", outline=col, width=2)
-                cv.create_text(x + s * 0.55, cy + 1, text="?", font=f_code, fill=col)
+                cx0, cy0 = P(x, 6, 6)
+                cv.create_oval(cx0 - 6 * u, cy0 - 3.8 * u, cx0 + 6 * u, cy0 + 3.8 * u, outline=P_["line"], width=SW)
+                dot(cx0, cy0, 1.5 * u, star_col)
+                dot(cx0 + 6 * u, cy0, 1.4 * u, col)
+                dot(cx0 - 3.6 * u, cy0 - 3 * u, 1.2 * u, col)
             return f
 
         def i_vial(frac, col):
-            P_ = pal
-
             def f(x):
-                w, h = ic // 2, ic
-                x1 = x + ic // 4
-                cv.create_line(x1 - 2, cy - h // 2, x1 + w + 2, cy - h // 2, fill=P_["line"], width=2)
-                cv.create_rectangle(x1, cy - h // 2, x1 + w, cy + h // 2 - 3, outline=P_["line"])
-                cv.create_oval(x1, cy + h // 2 - 7, x1 + w, cy + h // 2, outline=P_["line"])
-                fh = (h - 6) * max(0, min(1, frac))
-                if fh > 0:
-                    cv.create_rectangle(x1 + 2, cy + h // 2 - 3 - fh, x1 + w - 2, cy + h // 2 - 3, fill=col, outline="")
+                ln(*pts(x, (2.5, 0.8), (9.5, 0.8)), col=col)
+                box(*P(x, 3.8, 0.8), *P(x, 8.2, 11.5), col)
+                level(*P(x, 4.8, 2.5), *P(x, 7.2, 10.5), frac, col)
             return f
 
         def i_stopwatch(col):
             def f(x):
-                r = ic // 2 - 1
-                cx0 = x + r + 1
-                cv.create_oval(cx0 - r, cy - r + 2, cx0 + r, cy + r + 2, outline=col, width=2)
-                cv.create_rectangle(cx0 - 2, cy - r - 2, cx0 + 2, cy - r + 1, fill=col, outline="")
-                cv.create_line(cx0, cy + 2, cx0 + r * 0.55, cy - r * 0.35 + 2, fill=col, width=2)
+                cx0, cy0 = P(x, 6, 7)
+                ring(cx0, cy0, 4.6 * u, col)
+                ln(*pts(x, (4.5, 0.8), (7.5, 0.8)), col=col)
+                ln(*pts(x, (6, 0.8), (6, 2.4)), col=col)
+                ln(cx0, cy0, *P(x, 8.4, 4.8), col=col)
             return f
 
         def i_clipboard(col):
             def f(x):
-                w, h = int(ic * 0.75), ic
-                x1 = x + 2
-                cv.create_rectangle(x1, cy - h // 2 + 2, x1 + w, cy + h // 2, outline=col, width=2)
-                cv.create_rectangle(x1 + w // 4, cy - h // 2, x1 + w - w // 4, cy - h // 2 + 4, fill=col, outline="")
-                for k in range(3):
-                    yy = cy - h // 2 + 8 + k * (h // 4)
-                    cv.create_line(x1 + 4, yy, x1 + w - 4, yy, fill=col)
+                box(*P(x, 1.8, 1.5), *P(x, 10.2, 11.5), col)
+                box(*P(x, 4, 0.5), *P(x, 8, 2.5), col)
+                for gy in (5, 7.5, 10):
+                    ln(*pts(x, (3.8, gy - 0.5), (8.2, gy - 0.5)), col=col)
             return f
 
         def i_hourglass(col):
             def f(x):
-                w, h = int(ic * 0.7), ic
-                x1 = x + 3
-                cv.create_line(x1, cy - h // 2, x1 + w, cy - h // 2, fill=col, width=2)
-                cv.create_line(x1, cy + h // 2, x1 + w, cy + h // 2, fill=col, width=2)
-                cv.create_line(x1 + 2, cy - h // 2, x1 + w - 2, cy + h // 2, fill=col, width=2)
-                cv.create_line(x1 + w - 2, cy - h // 2, x1 + 2, cy + h // 2, fill=col, width=2)
-                cv.create_polygon(x1 + w // 2 - 3, cy + h // 2 - 2, x1 + w // 2 + 3, cy + h // 2 - 2,
-                                  x1 + w // 2, cy + 3,
-                                  fill=col, outline="")
+                ln(*pts(x, (2, 0.8), (10, 0.8)), col=col)
+                ln(*pts(x, (2, 11.2), (10, 11.2)), col=col)
+                ln(*pts(x, (3, 0.8), (9, 11.2)), col=col)
+                ln(*pts(x, (9, 0.8), (3, 11.2)), col=col)
+                cv.create_polygon(*pts(x, (6, 7.5), (8, 10.6), (4, 10.6)), fill=col, outline="")
             return f
 
         def i_pin(col):
             def f(x):
-                r = ic // 3
-                cx0 = x + ic // 2
-                cv.create_polygon(cx0 - r, cy - r // 2, cx0, cy + ic // 2, cx0 + r, cy - r // 2,
-                                  fill=col, outline="")
-                cv.create_oval(cx0 - r, cy - r // 2 - r, cx0 + r, cy - r // 2 + r, fill=col, outline="")
-                cv.create_oval(cx0 - r // 2 + 1, cy - r // 2 - r // 2 + 1, cx0 + r // 2 - 1, cy - r // 2 + r // 2 - 1,
-                               fill=PANEL_BG, outline="")
+                poly(pts(x, (6, 11.5), (2.2, 6), (2.2, 3.8), (4, 1), (8, 1), (9.8, 3.8), (9.8, 6)), col)
+                dot(*P(x, 6, 4.4), 1.4 * u, col)
             return f
 
         def i_crate_pax(col):
             def f(x):
-                s2 = ic // 2
-                cv.create_rectangle(x + 1, cy, x + s2 + 1, cy + s2, outline=col, width=2)
-                cv.create_line(x + 1, cy, x + s2 + 1, cy + s2, fill=col)
-                px = x + s2 + 6
-                cv.create_oval(px, cy - s2, px + s2 * 0.7, cy - s2 * 0.3, fill=col, outline="")
-                cv.create_polygon(px - 2, cy + s2, px + s2 * 0.35, cy - s2 * 0.2, px + s2 * 0.7 + 2, cy + s2,
-                                  fill=col, outline="")
+                box(*P(x, 0.8, 5.5), *P(x, 6.2, 11.2), col)
+                ln(*pts(x, (0.8, 5.5), (6.2, 11.2)), col=col)
+                dot(*P(x, 9.3, 2.2), 1.5 * u, col)
+                poly(pts(x, (7.2, 11.2), (7.2, 6.5), (9.3, 4.8), (11.4, 6.5), (11.4, 11.2)), col)
             return f
 
         def i_target(col):
             def f(x):
-                r = ic // 2
-                cx0 = x + r
-                cv.create_polygon(cx0, cy - r, cx0 + r, cy, cx0, cy + r, cx0 - r, cy, outline=col, fill="", width=2)
-                cv.create_oval(cx0 - 3, cy - 3, cx0 + 3, cy + 3, fill=col, outline="")
-                for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
-                    cv.create_line(cx0 + dx * (r + 1), cy + dy * (r + 1), cx0 + dx * (r + 4), cy + dy * (r + 4),
-                                   fill=col)
+                cx0, cy0 = P(x, 6, 6)
+                ring(cx0, cy0, 3.6 * u, col)
+                dot(cx0, cy0, 1.3 * u, col)
+                for a, b in (((6, 0), (6, 2)), ((6, 10), (6, 12)), ((0, 6), (2, 6)), ((10, 6), (12, 6))):
+                    ln(*pts(x, a, b), col=col)
             return f
 
         def i_thermo(col, temp):
             def f(x):
-                w = ic // 4 + 1
-                x1 = x + ic // 2 - w // 2
-                cv.create_rectangle(x1, cy - ic // 2, x1 + w, cy + ic // 4, outline=col, width=2)
-                cv.create_oval(x1 - 3, cy + ic // 4 - 2, x1 + w + 3, cy + ic // 2 + 2, fill=col, outline="")
-                lvl = max(0.1, min(1.0, (temp - 50) / 600))
-                cv.create_line(x1 + w / 2, cy + ic // 4, x1 + w / 2, cy + ic // 4 - (ic * 0.7) * lvl, fill=col, width=2)
+                box(*P(x, 4.6, 0.8), *P(x, 7.4, 7.8), col)
+                ring(*P(x, 6, 9.4), 2.2 * u, col)
+                lvl = max(0.15, min(1.0, (temp - 50) / 600))
+                level(*P(x, 5.4, 2), *P(x, 6.6, 9.4), lvl, col)
             return f
 
         def i_spin(col):
             def f(x):
-                r = ic // 2 - 1
-                cx0 = x + r + 1
-                cv.create_arc(cx0 - r, cy - r, cx0 + r, cy + r, start=110, extent=300, style="arc",
-                              outline=col, width=2)
-                cv.create_polygon(cx0 - 2, cy - r - 4, cx0 + 5, cy - r, cx0 - 2, cy - r + 4, fill=col, outline="")
-                cv.create_oval(cx0 - 2, cy - 2, cx0 + 2, cy + 2, fill=col, outline="")
+                cx0, cy0 = P(x, 6, 6)
+                r = 4.8 * u
+                cv.create_arc(cx0 - r, cy0 - r, cx0 + r, cy0 + r, start=110, extent=290, style="arc",
+                              outline=col, width=SW)
+                ln(*pts(x, (4.2, -0.2), (6.6, 1.2), (4.6, 3.4)), col=col)
+                dot(cx0, cy0, 1.3 * u, col)
             return f
 
         def i_hex(col):
-            import math as _m
-
             def f(x):
-                r = ic // 2
-                cx0 = x + r
-                pts = []
+                cx0, cy0 = P(x, 6, 6)
+                hx = []
                 for k in range(6):
                     a = _m.radians(60 * k + 30)
-                    pts += [cx0 + r * _m.cos(a), cy + r * _m.sin(a)]
-                cv.create_polygon(*pts, outline=col, fill="", width=2)
-                cv.create_oval(cx0 - 3, cy - 3, cx0 + 3, cy + 3, fill=col, outline="")
+                    hx += [cx0 + 5.5 * u * _m.cos(a), cy0 + 5.5 * u * _m.sin(a)]
+                poly(hx, col)
+                dot(cx0, cy0, 1.4 * u, col)
             return f
 
         def i_sun(col, day):
-            import math as _m
             P_ = pal
 
             def f(x):
-                r = ic // 4 + 1
-                cx0 = x + ic // 2
-                cv.create_oval(cx0 - r, cy - r, cx0 + r, cy + r, fill=col if day else "", outline=col, width=2)
+                cx0, cy0 = P(x, 6, 6)
+                ring(cx0, cy0, 2.8 * u, col)
                 if day:
                     for k in range(8):
                         a = _m.radians(45 * k)
-                        cv.create_line(cx0 + (r + 3) * _m.cos(a), cy + (r + 3) * _m.sin(a),
-                                       cx0 + (r + 6) * _m.cos(a), cy + (r + 6) * _m.sin(a), fill=col, width=2)
+                        ln(cx0 + 4.4 * u * _m.cos(a), cy0 + 4.4 * u * _m.sin(a),
+                           cx0 + 6 * u * _m.cos(a), cy0 + 6 * u * _m.sin(a), col=col)
                 else:
-                    cv.create_line(x, cy + r + 4, x + ic, cy + r + 4, fill=P_["line"], width=2)
+                    ln(*pts(x, (0, 10), (12, 10)), col=P_["line"])
             return f
 
         def i_cr(col):
             def f(x):
-                cv.create_text(x + ic // 2, cy, text="CR", font=f_cr, fill=col)
+                cv.create_text(*P(x, 6, 6), text="CR", font=f_cr, fill=col)
             return f
 
         def i_tag(col):
-            # price tag: market value
             def f(x):
-                h = ic - 4
-                x1, y1 = x + 2, cy - h // 2
-                cv.create_polygon(x1, y1 + h // 2, x1 + h // 2, y1, x1 + h, y1, x1 + h, y1 + h // 2,
-                                  x1 + h // 2, y1 + h, outline=col, fill="", width=2)
-                cv.create_oval(x1 + h - 7, y1 + 3, x1 + h - 3, y1 + 7, fill=col, outline="")
+                poly(pts(x, (0.8, 6.5), (6.5, 0.8), (11.2, 0.8), (11.2, 5.5), (5.5, 11.2)), col)
+                dot(*P(x, 8.6, 3.4), 1.2 * u, col)
             return f
 
         def i_hold(frac, col):
-            # cargo hold: a vertical bar of stacked blocks, filled from the bottom
-            P_ = pal
-
+            # cargo hold: a frame with stacked blocks filled from the bottom
             def f(x):
-                w, h, n = int(ic * 0.45), ic, 6
-                x1 = x + (ic - w) // 2
-                bh = (h - (n - 1) * 2) / n
+                box(*P(x, 3, 0.6), *P(x, 9, 11.4), col)
+                n = 5
                 lit = round(max(0.0, min(1.0, frac)) * n)
-                if 0 < frac and lit == 0:
+                if frac > 0 and lit == 0:
                     lit = 1
-                for k in range(n):   # k = 0 is the bottom block
-                    y2 = cy + h / 2 - k * (bh + 2)
-                    on = k < lit
-                    cv.create_rectangle(x1, y2 - bh, x1 + w, y2, fill=col if on else "",
-                                        outline=col if on else P_["faint"])
+                x1, y_top = P(x, 4.6, 2.2)
+                x2, y_bot = P(x, 7.4, 9.8)
+                bh = (y_bot - y_top - (n - 1) * 1.5) / n
+                for k in range(lit):   # k = 0 is the bottom block
+                    y2 = y_bot - k * (bh + 1.5)
+                    cv.create_rectangle(x1, y2 - bh, x2, y2, fill=col, outline="")
             return f
 
         def i_allegiance(name, col):
             # own generic symbols per allegiance (deliberately not the game's logos)
-            import math as _m
             a = (name or "").lower()
 
             def f(x):
-                r = ic // 2
-                cx0 = x + r
+                cx0, cy0 = P(x, 6, 6.3)
                 if a == "federation":      # five-pointed star
-                    pts = []
+                    st = []
                     for k in range(10):
-                        rr = r if k % 2 == 0 else r * 0.42
+                        rr = 6 * u if k % 2 == 0 else 2.5 * u
                         ang = -_m.pi / 2 + k * _m.pi / 5
-                        pts += [cx0 + rr * _m.cos(ang), cy + rr * _m.sin(ang)]
-                    cv.create_polygon(*pts, outline=col, fill="", width=2)
+                        st += [cx0 + rr * _m.cos(ang), cy0 + rr * _m.sin(ang)]
+                    poly(st, col)
                 elif a == "empire":        # crown
-                    cv.create_polygon(cx0 - r + 1, cy + r - 3, cx0 - r + 1, cy - r + 4, cx0 - r // 2, cy,
-                                      cx0, cy - r + 1, cx0 + r // 2, cy, cx0 + r - 1, cy - r + 4,
-                                      cx0 + r - 1, cy + r - 3, outline=col, fill="", width=2)
+                    poly(pts(x, (1, 10.5), (1, 2.5), (3.8, 6), (6, 1.5), (8.2, 6), (11, 2.5), (11, 10.5)), col)
                 elif a == "alliance":      # three linked nodes
-                    nodes = [(cx0, cy - r + 3), (cx0 - r + 3, cy + r - 4), (cx0 + r - 3, cy + r - 4)]
-                    for (ax, ay), (bx, by) in zip(nodes, nodes[1:] + nodes[:1]):
-                        cv.create_line(ax, ay, bx, by, fill=col, width=2)
-                    for nx, ny in nodes:
-                        cv.create_oval(nx - 3, ny - 3, nx + 3, ny + 3, fill=col, outline="")
+                    nodes = [(6, 1.5), (1.5, 10.5), (10.5, 10.5)]
+                    poly(pts(x, *nodes), col)
+                    for g in nodes:
+                        dot(*P(x, *g), 1.5 * u, col)
                 elif a == "independent":   # open ring
-                    cv.create_arc(cx0 - r + 2, cy - r + 2, cx0 + r - 2, cy + r - 2, start=110, extent=320,
-                                  style="arc", outline=col, width=3)
-                else:                      # other / none: diamond
-                    cv.create_polygon(cx0, cy - r + 2, cx0 + r - 2, cy, cx0, cy + r - 2, cx0 - r + 2, cy,
-                                      outline=col, fill="", width=2)
+                    r = 5 * u
+                    cv.create_arc(cx0 - r, cy0 - r, cx0 + r, cy0 + r, start=110, extent=320, style="arc",
+                                  outline=col, width=SW)
+                else:                      # other / none: square
+                    box(*P(x, 2, 2), *P(x, 10, 10), col)
             return f
 
         def i_station(col):
+            # ring station with its docking slot
             def f(x):
-                r = ic // 2
-                cx0 = x + r
-                cv.create_polygon(cx0, cy - r, cx0 + r, cy, cx0, cy + r, cx0 - r, cy, outline=col, fill="", width=2)
-                cv.create_rectangle(cx0 - r // 3, cy - 2, cx0 + r // 3, cy + 2, fill=col, outline="")
+                cx0, cy0 = P(x, 6, 6)
+                ring(cx0, cy0, 5.4 * u, col)
+                box(*P(x, 3.6, 5), *P(x, 8.4, 7), col)
             return f
 
         def i_upload(col):
             def f(x):
-                s_ = ic - 2
-                cv.create_line(x + 2, cy + s_ // 2 - 2, x + s_, cy + s_ // 2 - 2, fill=col, width=2)
-                cv.create_line(x + s_ // 2 + 1, cy + s_ // 2 - 6, x + s_ // 2 + 1, cy - s_ // 2 + 4, fill=col, width=2)
-                cv.create_polygon(x + s_ // 2 - 5, cy - s_ // 2 + 6, x + s_ // 2 + 7, cy - s_ // 2 + 6,
-                                  x + s_ // 2 + 1, cy - s_ // 2, fill=col, outline="")
+                ln(*pts(x, (1, 11), (11, 11)), col=col)
+                ln(*pts(x, (6, 8.8), (6, 1.2)), col=col)
+                ln(*pts(x, (2.6, 4.6), (6, 1.2), (9.4, 4.6)), col=col)
             return f
 
         def i_wrench(col):
             def f(x):
-                r = ic // 2
-                cx0 = x + r
-                hx, hy = cx0 + r // 3, cy - r // 3          # head of the wrench
-                cv.create_line(cx0 - r + 3, cy + r - 3, hx, hy, fill=col, width=4)
-                cv.create_line(hx, hy, hx - 1, cy - r + 1, fill=col, width=3)   # jaw 1
-                cv.create_line(hx, hy, cx0 + r - 1, hy + 1, fill=col, width=3)  # jaw 2
+                ln(*pts(x, (1.2, 10.8), (7.4, 4.6)), col=col)
+                ln(*pts(x, (6.2, 0.8), (7.4, 4.6), (11.2, 5.8)), col=col)
             return f
 
         def i_bolt(col):
             def f(x):
-                w, h = ic - 6, ic
-                x1 = x + 3
-                cv.create_polygon(x1 + w * 0.6, cy - h // 2, x1, cy + 2, x1 + w * 0.45, cy + 2,
-                                  x1 + w * 0.3, cy + h // 2, x1 + w, cy - 3, x1 + w * 0.55, cy - 3,
-                                  fill=col, outline="")
+                poly(pts(x, (7.5, 0.5), (2, 7), (5.8, 7), (4.5, 11.5), (10, 5), (6.2, 5)), col)
             return f
 
         def i_arrow(col, angle):
-            import math as _m
             P_ = pal
 
             def f(x):
-                r = ic // 2
-                cx0 = x + r
-                cv.create_oval(cx0 - r, cy - r, cx0 + r, cy + r, outline=P_["faint"], width=2)
+                cx0, cy0 = P(x, 6, 6)
+                r = 6 * u
+                ring(cx0, cy0, r - SW / 2, P_["faint"])
                 a = _m.radians(angle)
-                pts = []
-                for px, py in ((0, -r + 2), (r * 0.5, r * 0.55), (0, r * 0.25), (-r * 0.5, r * 0.55)):
-                    pts += [cx0 + px * _m.cos(a) - py * _m.sin(a), cy + px * _m.sin(a) + py * _m.cos(a)]
-                cv.create_polygon(*pts, fill=col, outline="")
+                needle = []
+                for px, py in ((0, -r + 2.5 * u), (r * 0.5, r * 0.55), (0, r * 0.25), (-r * 0.5, r * 0.55)):
+                    needle += [cx0 + px * _m.cos(a) - py * _m.sin(a), cy0 + px * _m.sin(a) + py * _m.cos(a)]
+                cv.create_polygon(*needle, fill=col, outline="")
             return f
 
         def hold_tile():
@@ -905,6 +864,37 @@ class Plugin:
             frac = used / cap
             hcol = pal["warn"] if frac >= 0.9 else (CARGO_AMBER if frac >= 0.75 else pal["accent"])
             tile("cargo", i_hold(frac, hcol), f"{used:.0f}T", f"/{cap}", bc=hcol if frac >= 0.75 else None)
+
+        if getattr(self, "icon_sheet", False):   # development aid: draw every icon in a grid
+            nonlocal_icons = [
+                ("star", i_star("K", True)), ("gauge", i_gauge(0.6, pal["accent"])), ("flag", i_flag(pal["good"])),
+                ("leaf", i_leaf(BIO)), ("chevrons", i_chevrons(pal["accent"])),
+                ("fuel", i_fuel(0.6, pal["accent"])), ("alert", i_alert(pal["warn"])),
+                ("planet", i_planet(pal["accent"], True)), ("foot", i_foot(pal["good"])),
+                ("cross", i_cross(pal["accent"])), ("orrery", i_orrery(pal["accent"], "#ffd27a")),
+                ("leaf_q", i_leaf_q(BIO)), ("vial", i_vial(0.5, BIO)), ("stopwatch", i_stopwatch(pal["good"])),
+                ("clipboard", i_clipboard(pal["accent"])), ("hourglass", i_hourglass(pal["accent"])),
+                ("pin", i_pin(pal["accent"])), ("crate_pax", i_crate_pax(pal["accent"])),
+                ("target", i_target(pal["accent"])), ("thermo", i_thermo(pal["accent"], 300)),
+                ("spin", i_spin(pal["accent"])), ("hex", i_hex(pal["accent"])), ("sun", i_sun(pal["accent"], True)),
+                ("cr", i_cr(pal["accent"])), ("tag", i_tag(pal["accent"])), ("hold", i_hold(0.6, pal["accent"])),
+                ("fed", i_allegiance("Federation", pal["accent"])), ("emp", i_allegiance("Empire", pal["accent"])),
+                ("all", i_allegiance("Alliance", pal["accent"])), ("ind", i_allegiance("Independent", pal["accent"])),
+                ("other", i_allegiance("", pal["accent"])),
+                ("station", i_station(pal["accent"])), ("upload", i_upload(pal["accent"])),
+                ("wrench", i_wrench(pal["accent"])), ("bolt", i_bolt(pal["accent"])),
+                ("arrow", i_arrow(pal["accent"], 40)),
+            ]
+            per = 8
+            for k, (name, fn) in enumerate(nonlocal_icons):
+                gx, gy = 14 + (k % per) * 84, 10 + (k // per) * 64
+                cy = gy + ic // 2 + 4
+                cv.create_rectangle(gx - 1, cy - ic // 2 - 1, gx + ic + 1, cy + ic // 2 + 1, outline="#333333")
+                fn(gx)
+                cv.create_text(gx + ic // 2, cy + ic // 2 + 12, text=name, font=f_small, fill=pal["dim"])
+            rows_n = (len(nonlocal_icons) + per - 1) // per
+            cv.configure(width=per * 84 + 10, height=rows_n * 64 + 12)
+            return
 
         # ---- unsold on board ----
         us = hd.get("unsold") or {}

@@ -12,5 +12,6 @@ First public release.
 * Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration, first footfall.
 * Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, hull and refuel, cargo value at this market.
 * Missions: next expiry, destinations, mission cargo and passengers, active mission.
+* One consistent icon language: 12-unit grid, one stroke weight, outline style.
 * Compact labels with the full label shown for a few seconds when a value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.

@@ -93,9 +93,34 @@ def shoot(name, height, rows=None):
     print("wrote", path)
 
 
+def shoot_icons():
+    """Contact sheet of every icon, to check the icon language (docs/screenshots/icons.png)."""
+    P = fresh_plugin()
+    P.icon_sheet = True
+    root = tk.Tk()
+    root.geometry("1x1+0+800")
+    load.plugin_app(tk.Frame(root))
+    path = os.path.join(OUT, "icons.png")
+
+    def done():
+        P.tick()
+        P.render()
+        root.update()
+        w, h = int(P.canvas.cget("width")), int(P.canvas.cget("height"))
+        x = (P.top.winfo_screenwidth() - w) // 2
+        subprocess.run(["import", "-window", "root", "-crop", f"{w}x{h}+{x}+0", "+repage", path], check=True)
+        load.plugin_stop()
+        root.destroy()
+
+    root.after(800, done)
+    root.mainloop()
+    print("wrote", path)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     shoot("system", 60)
     shoot("scoop", 60)
     shoot("full", 175, rows={"main": "row-main.png", "planet": "row-planet.png", "missions": "row-missions.png"})
     shoot("docked", 175, rows={"station": "row-station.png"})
+    shoot_icons()
