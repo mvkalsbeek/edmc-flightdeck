@@ -837,7 +837,7 @@ class Plugin:
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0)
         if tot > 0 and self.settings.get("show_unsold", True):
-            small = f"BIO {exo_core.fmt_cr(us['bio'])}" if us.get("bio") else ""
+            small = f"{exo_core.fmt_cr(us['bio'])} BIO" if us.get("bio") else ""
             tile("unsold", i_cr(pal["accent"]), exo_core.fmt_cr(tot), small)
         # ---- system ----
         sy = hd.get("system")
