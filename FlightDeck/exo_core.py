@@ -197,6 +197,27 @@ def fmt_period(secs) -> str:
     return f"{s / 3600:.1f}h"
 
 
+ATMO_FORMULA = [("sulphur dioxide", "SO₂"), ("carbon dioxide", "CO₂"), ("silicate vapour", "SiO₂"),
+                ("ammonia", "NH₃"), ("water", "H₂O"), ("methane", "CH₄"), ("nitrogen", "N₂"),
+                ("oxygen", "O₂"), ("argon", "Ar"), ("neon", "Ne"), ("helium", "He"), ("metallic vapour", "Fe")]
+
+
+def atmo_short(text: str) -> str:
+    """'thin carbon dioxide atmosphere' -> 'CO₂'; 'argon-rich' -> 'Ar+'; empty for no atmosphere."""
+    t = (text or "").lower().replace(" atmosphere", "").strip()
+    if not t or t == "none":
+        return ""
+    for name, f in ATMO_FORMULA:
+        if name in t:
+            out = f + ("+" if "rich" in t else "")
+            if "thick" in t:
+                out = "THICK " + out
+            if t.startswith("hot"):
+                out = "HOT " + out
+            return out
+    return t.upper()[:10]
+
+
 def fmt_dur(secs) -> str:
     if secs is None:
         return "—"

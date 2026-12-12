@@ -10,7 +10,9 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 ## Features
 
-Each topic gets its own row. Rows only appear when they are relevant, and every tile can be switched off.
+Each topic gets its own row. Rows only appear when they are relevant, and every tile can be switched off. The bar is designed to be read like the game's own HUD: icons, numbers and colour first, with short labels only where an icon is not enough.
+
+Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, estimate · `CAL?` local time not calibrated yet.
 
 ### Main bar (orange)
 ![Main bar](docs/screenshots/row-main.png)
@@ -38,11 +40,11 @@ Each topic gets its own row. Rows only appear when they are relevant, and every 
 | Tile | What it shows |
 |---|---|
 | **Station** | Station name, type, your landing pad and the distance from the star. |
-| **Sell here** | How much of your unsold data you can sell at this station, and whether it has Universal Cartographics (`UC`) and Vista Genomics (`VISTA`). It turns red with `NO SALE` if you carry data that this station cannot buy. |
+| **Sell here** | How much of your unsold data you can sell at this station, Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
-| **Faction** | Controlling faction, allegiance, government and faction state (or economy). |
-| **Hull / refuel** | Hull integrity, how many tonnes of fuel you need to fill the tank, and whether you can repair here. |
-| **Cargo** | Value of your non-mission cargo at this market and how much has no demand. Prices appear after you open the commodity market. |
+| **Faction** | Controlling faction, allegiance and faction state. |
+| **Hull / refuel** | Hull integrity and the tonnes of fuel needed to fill the tank (`+11T`). Red `NO REPAIR` if the hull is damaged and the station cannot repair. |
+| **Cargo** | Value of your non-mission cargo at this market, tonnes sellable, and tonnes without demand (`✖`). Prices appear after you open the commodity market. |
 
 ### Planet row (green, near or on a planet)
 ![Planet row](docs/screenshots/row-planet.png)
@@ -65,7 +67,7 @@ Each topic gets its own row. Rows only appear when they are relevant, and every 
 | Tile | What it shows |
 |---|---|
 | **Next expiry** | The next mission to expire, with a countdown. It turns red under 1 hour. |
-| **Destinations** | Number of destination systems. It shows `✔ IN THIS SYSTEM` or `✔ TURN IN HERE` when relevant. |
+| **Destinations** | Number of destination systems. It shows `✔ IN SYSTEM` or `✔ HERE` (turn in at this station) when relevant. |
 | **Mission cargo** | Mission cargo and passengers. It warns about wanted passengers and illegal cargo. |
 | **Active mission** | Details for the mission going to your FSD target, your route destination or your current system. |
 

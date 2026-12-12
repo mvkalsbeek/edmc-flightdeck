@@ -779,89 +779,84 @@ class Plugin:
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0)
         if tot > 0 and self.settings.get("show_unsold", True):
-            small = "UNSOLD"
-            if us.get("bio"):
-                small += f" · BIO {exo_core.fmt_cr(us['bio'])}"
+            small = f"BIO {exo_core.fmt_cr(us['bio'])}" if us.get("bio") else ""
             tile("unsold", i_cr(pal["accent"]), exo_core.fmt_cr(tot), small)
         # ---- system ----
         sy = hd.get("system")
         if sy:
             sc = sy["scoopable"]
-            tile("star", i_star(sy["star"], sc), sy["star"] or "?", "SCOOP" if sc else ("NO SCOOP" if sc is False else "STAR"),
+            tile("star", i_star(sy["star"], sc), sy["star"] or "?", "" if sc else ("NO SCOOP" if sc is False else ""),
                  sc=pal["good"] if sc else pal["dim"])
             if sy["honked"]:
                 frac = sy["scanned"] / sy["total"] if sy["total"] else 1
                 col = pal["good"] if sy["complete"] and sy["scanned"] >= (sy["total"] or 0) else pal["accent"]
-                tile("bodies", i_gauge(frac, col), f"{sy['scanned']}/{sy['total']}", "BODIES" + (" ✔" if sy["complete"] else ""),
+                tile("bodies", i_gauge(frac, col), f"{sy['scanned']}/{sy['total']}", "",
                      bc=col if col == pal["good"] else None)
             else:
                 tile("bodies", i_gauge(0, pal["warn"]), f"{sy['scanned']}/?", "HONK!", bc=pal["warn"], sc=pal["warn"])
             if sy["new"]:
-                tile("firstdisc", i_flag(pal["good"]), str(sy["new"]), "FIRST DISC", bc=pal["good"])
+                tile("firstdisc", i_flag(pal["good"]), str(sy["new"]), "", bc=pal["good"])
             if sy["bio_signals"]:
-                tile("bio", i_leaf(BIO), str(sy["bio_signals"]), f"BIO · {sy['bio_bodies']} BODY" + ("S" if sy["bio_bodies"] != 1 else ""),
+                tile("bio", i_leaf(BIO), str(sy["bio_signals"]), f"{sy['bio_bodies']}×" if sy["bio_bodies"] > 1 else "",
                      bc=BIO)
             bb = sy.get("best_bio")
             if bb and bb["hi"] > 0:
                 rng = exo_core.fmt_range(bb["lo"], bb["hi"])
-                tile("est_best", i_leaf_q(BIO), "≈" + rng, f"EST. BEST · {bb['name'].upper()} ({bb['n']} BIO)",
+                tile("est_best", i_leaf_q(BIO), "≈" + rng, bb["name"].upper()[:8],
                      bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
-            small = "SYSTEM VALUE"
+            small = ""
             if sy["value_full"] > sy["value"]:
-                small = "→ " + exo_core.fmt_cr(sy["value_full"]) + " MAPPED"
+                small = "→" + exo_core.fmt_cr(sy["value_full"])
             if sy["special"]:
-                small += " · " + " ".join(sorted(set(sy["special"])))
+                small += " " + " ".join(sorted(set(sy["special"])))
             tile("value", i_orrery(pal["accent"], self._star_color(sy["star"])), exo_core.fmt_cr(sy["value"]), small)
         # ---- route ----
         ri = hd.get("route")
         if ri:
             if ri.get("off_route"):
-                tile("route", i_chevrons(pal["warn"]), "—", "OFF ROUTE", bc=pal["warn"], sc=pal["warn"])
+                tile("route", i_chevrons(pal["warn"]), "—", "OFF", bc=pal["warn"], sc=pal["warn"])
             elif ri.get("jumps", 0) == 0:
-                tile("route", i_chevrons(pal["good"]), "✔", "ARRIVED", bc=pal["good"])
+                tile("route", i_chevrons(pal["good"]), "✔", "", bc=pal["good"])
             else:
-                dest = ri["dest"]
-                if len(dest) > 16:
-                    dest = dest[:15] + "…"
-                tile("route", i_chevrons(pal["accent"]), f"{ri['jumps']}", f"JUMPS · {ri['ly']:.0f} LY · {dest.upper()}")
+                tile("route", i_chevrons(pal["accent"]), f"{ri['jumps']}", f"{ri['ly']:.0f} LY")
             fuel, tank = ri.get("fuel"), ri.get("tank")
             if fuel is not None:
                 ok = ri.get("fuel_left_at_dest") is None or ri["fuel_left_at_dest"] >= 0
                 col = pal["accent"] if ok else pal["warn"]
-                small = "FUEL"
+                small = ""
                 if ri.get("need_total") is not None and ri.get("jumps"):
-                    small = f"NEED {ri['need_total']:.0f}T " + ("✔" if ok else f"✖ {ri.get('reach', 0)} JUMPS")
+                    small = f"−{ri['need_total']:.0f}T " + ("✔" if ok else f"✖ {ri.get('reach', 0)}J")
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
             sco = hd.get("scoop")
             if sco:
                 eta = sco.get("eta")
                 if eta is None:
-                    big, small = "…", "SCOOPING · MEASURING"
+                    big, small = "…", ""
                 elif eta < 1:
-                    big, small = "FULL", "TANK FULL"
+                    big, small = "FULL", ""
                 else:
                     m, sec = divmod(int(round(eta)), 60)
                     big = f"{m}:{sec:02d}"
-                    small = f"TO FULL · +{sco['rate'] * 60:.1f} T/MIN"
+                    small = f"+{sco['rate'] * 60:.1f}T/M"
                 tile("scoop_timer", i_stopwatch(pal["good"]), big, small,
                      bc=pal["good"], sc=pal["good"])
             if ri.get("last_chance"):
                 tile("alerts", i_alert(pal["warn"]), "SCOOP", "LAST CHANCE", bc=pal["warn"], sc=pal["warn"])
             elif ri.get("last_scoopable"):
-                tile("alerts", i_alert(pal["accent"]), "SCOOP", "LAST STAR ON ROUTE", bc=pal["accent"])
+                tile("alerts", i_alert(pal["accent"]), "SCOOP", "LAST STAR", bc=pal["accent"])
             elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
                     and ri["need_to_next_scoop"] > fuel:
-                tile("alerts", i_alert(pal["warn"]), "FUEL", "NEXT SCOOP OUT OF RANGE", bc=pal["warn"], sc=pal["warn"])
+                tile("alerts", i_alert(pal["warn"]), "FUEL", "NO SCOOP IN RANGE", bc=pal["warn"], sc=pal["warn"])
         if not ri and hd.get("scoop"):
             sco = hd["scoop"]
             tank = sco.get("tank")
             eta = sco.get("eta")
             if eta is None:
-                big, small = "…", "SCOOPING · MEASURING"
+                big, small = "…", ""
             else:
                 m, sec = divmod(int(round(eta)), 60)
-                big, small = (f"{m}:{sec:02d}", f"TO FULL · +{sco['rate'] * 60:.1f} T/MIN") if eta >= 1 else ("FULL", "TANK FULL")
+                big, small = (f"{m}:{sec:02d}", f"+{sco['rate'] * 60:.1f}T/M") if eta >= 1 else ("FULL", "")
             tile("scoop_timer", i_stopwatch(pal["good"]), big, small, bc=pal["good"], sc=pal["good"])
         # ---- missions ----
         mi = hd.get("missions")
@@ -869,8 +864,8 @@ class Plugin:
         if mi and self.settings.get("show_missions", True):
             pal = palette(self.settings.get("mission_accent", "#3fb6ff"), MISSION_BG)
             pal["good"] = "#ffffff"   # positive within the blue row
-            rew = f" · {exo_core.fmt_cr(mi['reward'])} CR" if mi["reward"] else ""
-            tile("missions", i_clipboard(pal["accent"]), f"{mi['count']}/20", "MISSIONS" + rew,
+            rew = exo_core.fmt_cr(mi["reward"]) if mi["reward"] else ""
+            tile("missions", i_clipboard(pal["accent"]), f"{mi['count']}/20", rew,
                  bc=pal["warn"] if mi["count"] >= 20 else None)
             tiles.append(("ROW", pal, "missions"))
             nx = mi.get("next")
@@ -878,18 +873,18 @@ class Plugin:
                 urgent = nx["left"] < 3600
                 dest = (nx["dest_sys"] or "").upper()
                 tile("m_expiry", i_hourglass(pal["warn"] if urgent else pal["accent"]), exo_core.fmt_dur(nx["left"]),
-                     "NEXT EXPIRY",
+                     "",
                      bc=pal["warn"] if urgent else None, sc=pal["warn"] if urgent else None)
             if mi["dests"]:
                 n = len(mi["dests"])
                 if mi["turn_in"]:
-                    small, col = f"✔ {mi['turn_in']} TURN IN HERE", pal["good"]
+                    small, col = f"✔ {mi['turn_in']} HERE", pal["good"]
                 elif mi["here"]:
-                    small, col = f"✔ {mi['here']} IN THIS SYSTEM", pal["good"]
+                    small, col = f"✔ {mi['here']} IN SYSTEM", pal["good"]
                 else:
                     top = max(mi["dests"].items(), key=lambda kv: kv[1])
-                    small, col = f"{top[0].upper()[:16]} ({top[1]})", None
-                tile("m_dest", i_pin(col or pal["accent"]), str(n), ("SYSTEM · " if n == 1 else "SYSTEMS · ") + small,
+                    small, col = top[0].upper()[:12], None
+                tile("m_dest", i_pin(col or pal["accent"]), str(n), small,
                      bc=col, sc=col)
             if mi["cargo"] or mi["pax"]:
                 parts = []
@@ -898,20 +893,20 @@ class Plugin:
                 if mi["pax"]:
                     parts.append(f"{mi['pax']} PAX")
                 risk = mi["wanted"] or mi["illegal"]
-                small = "MISSION CARGO"
+                small = ""
                 if mi["wanted"]:
-                    small = "⚠ WANTED PASSENGER"
+                    small = "⚠ WANTED"
                 elif mi["illegal"]:
-                    small = "⚠ ILLEGAL CARGO"
+                    small = "⚠ ILLEGAL"
                 tile("m_cargo", i_crate_pax(pal["warn"] if risk else pal["accent"]), " · ".join(parts), small,
                      bc=pal["warn"] if risk else None, sc=pal["warn"] if risk else None)
             am = mi.get("active")
             if am:
                 title = am["title"]
-                if len(title) > 24:
-                    title = title[:23] + "…"
+                if len(title) > 20:
+                    title = title[:19] + "…"
                 where = am["dest_st"] or am["dest_sys"]
-                bits = [f"→ {where.upper()[:22]}"] if where else []
+                bits = [f"→{where.upper()[:14]}"] if where else []
                 if am.get("left") is not None:
                     bits.append(exo_core.fmt_dur(am["left"]))
                 if am.get("reward"):
@@ -927,22 +922,20 @@ class Plugin:
             pal["good"] = "#9dffb0"
             tiles.append(("ROW", pal, "station"))
             name = si["name"] if len(si["name"]) <= 24 else si["name"][:23] + "…"
-            bits = [exo_core.station_type_label(si["type"])]
+            bits = []
             if si["pad"]:
                 bits.append(f"PAD {si['pad']}")
             if si["dist_ls"]:
-                bits.append(f"{si['dist_ls']:,.0f} LS")
+                bits.append(f"{exo_core.fmt_cr(si['dist_ls'])} LS")
             tile("s_name", i_station(pal["accent"]), name, " · ".join(bits), bf=f_bigtext)
             h = si["has"]
-            uc = ("UC ✔" if h["uc"] else "UC ✘")
-            vg = ("VISTA ✔" if h["vg"] else "VISTA ✘")
+            # what you carry but cannot sell here
+            miss = [w for w, amt, ok_ in (("UC", si["carto"], h["uc"]), ("VISTA", si["bio"], h["vg"])) if amt and not ok_]
             if si["sell_here"]:
-                tile("s_sell", i_upload(pal["good"]), f"{exo_core.fmt_cr(si['sell_here'])} CR",
-                     f"SELL HERE · {uc} · {vg}", bc=pal["good"], sc=pal["good"])
-            elif si["carto"] or si["bio"]:
-                tile("s_sell", i_upload(pal["warn"]), "NO SALE", f"{uc} · {vg}", bc=pal["warn"])
-            else:
-                tile("s_sell", i_upload(pal["accent"]), "—", f"{uc} · {vg}")
+                tile("s_sell", i_upload(pal["good"]), exo_core.fmt_cr(si["sell_here"]),
+                     ("NO " + "/".join(miss)) if miss else "", bc=pal["good"], sc=pal["warn"])
+            elif miss:
+                tile("s_sell", i_upload(pal["warn"]), "✖", "NO " + "/".join(miss), bc=pal["warn"], sc=pal["warn"])
             svc_rows = [
                 [("UC", h["uc"]), ("VISTA", h["vg"]), ("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"])],
                 [("SHIP", h["shipyard"]), ("OUTF", h["outfitting"]), ("MAT", h["mattrader"]),
@@ -966,31 +959,33 @@ class Plugin:
             tile("s_services", None, None, None, custom=draw_services, cw=cw_s)
             if si["faction"]:
                 fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
-                fb = [x.upper() for x in (si["allegiance"], si["government"], si["faction_state"] or si["economy"]) if x]
+                fb = [x.upper()[:12] for x in (si["allegiance"], si["faction_state"]) if x]
                 tile("s_faction", i_shield(pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
             hull, fm = si["hull"], si["fuel_missing"]
             if hull is not None or fm is not None:
                 parts = []
                 warn = False
                 if fm is not None:
-                    parts.append(f"REFUEL {fm:.0f}T" if fm >= 0.5 else "TANK FULL")
+                    if fm >= 0.5:
+                        parts.append(f"+{fm:.0f}T")
                     warn = warn or (fm >= 0.5 and not h["refuel"])
-                big = f"HULL {hull * 100:.0f}%" if hull is not None else "SHIP"
+                big = f"{hull * 100:.0f}%" if hull is not None else "—"
                 hcol = None
                 if hull is not None and hull < 0.995:
                     hcol = pal["warn"] if (hull < 0.5 or not h["repair"]) else pal["title"]
-                    parts.append("REPAIR HERE" if h["repair"] else "NO REPAIR")
+                    if not h["repair"]:
+                        parts.append("NO REPAIR")
                 tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
                      sc=pal["warn"] if warn else None)
             cg = si.get("cargo")
             if cg:
                 if cg["priced"] and cg["value"]:
-                    small = f"{cg['sellable']}T SELLABLE" + (f" · {cg['no_demand']}T NO DEMAND" if cg["no_demand"] else "")
-                    tile("s_cargo", i_box(pal["accent"]), f"{exo_core.fmt_cr(cg['value'])} CR", small)
+                    small = f"{cg['sellable']}T" + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
+                    tile("s_cargo", i_box(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
                 elif cg["priced"]:
-                    tile("s_cargo", i_box(pal["warn"]), f"{cg['count']}T", "CARGO · NO DEMAND HERE", sc=pal["warn"])
+                    tile("s_cargo", i_box(pal["warn"]), f"{cg['count']}T", "NO DEMAND", sc=pal["warn"])
                 else:
-                    tile("s_cargo", i_box(pal["accent"]), f"{cg['count']}T", "CARGO · OPEN MARKET FOR PRICES")
+                    tile("s_cargo", i_box(pal["accent"]), f"{cg['count']}T", "")
         pal = base_pal
         # ---- planet ----
         pl = hd.get("planet")
@@ -1000,43 +995,43 @@ class Plugin:
             tiles.append(("ROW", pal, "planet"))  # separator
             g = f"{pl['gravity']:.2f}G" if pl["gravity"] is not None else pl["name"]
             gcol = pal["warn"] if (pl["gravity"] or 0) > 2.5 else None
-            tile("p_gravity", i_planet(pal["accent"], pl["landed"]), g, pl["name"].upper()[:14] + (" · LANDED" if pl["landed"] else ""),
+            tile("p_gravity", i_planet(pal["accent"], pl["landed"]), g, "",
                  bc=gcol)
             if pl.get("temp"):
-                at = (pl.get("atmo_text") or "").replace(" atmosphere", "").upper()
+                at = exo_core.atmo_short(pl.get("atmo_text") or "")
                 if pl.get("pressure") and at:
-                    at += f" · {pl['pressure'] / 101325:.2f} ATM"
-                tile("p_temp", i_thermo(pal["accent"], pl["temp"]), f"{pl['temp']:.0f}K", at or "NO ATMOSPHERE")
+                    at += f" {pl['pressure'] / 101325:.2f}"
+                tile("p_temp", i_thermo(pal["accent"], pl["temp"]), f"{pl['temp']:.0f}K", at or "VACUUM")
             lt = pl.get("local_time")
             sd = pl.get("solar_day")
             if lt is not None and sd:
                 hh, mm = int(lt), int((lt % 1) * 60)
                 if 6 <= lt < 18:
-                    nxt, what = (18 - lt) / 24 * sd, "SUNSET"
+                    nxt, what = (18 - lt) / 24 * sd, "↓"
                 else:
-                    nxt, what = ((6 - lt) % 24) / 24 * sd, "SUNRISE"
+                    nxt, what = ((6 - lt) % 24) / 24 * sd, "↑"
                 tile("p_localtime", i_sun(pal["accent"], 6 <= lt < 18), f"{hh:02d}:{mm:02d}",
-                     f"LOCAL TIME · {what} IN {exo_core.fmt_dur(nxt)}")
+                     f"{what} {exo_core.fmt_dur(nxt)}")
             if pl.get("rot_s"):
                 if sd == float("inf"):
-                    day, small = "∞", "ETERNAL DAY/NIGHT"
+                    day, small = "∞", ""
                 else:
                     day = exo_core.fmt_period(sd or pl["rot_s"])
-                    small = "SOLAR DAY"
+                    small = ""
                     if pl.get("tidal"):
-                        small += " · TIDALLY LOCKED"
+                        small = "LOCKED"
                     elif pl["rot_s"] < 0:
-                        small += " · RETROGRADE"
+                        small = "RETRO"
                 if pl.get("orbit_s"):
-                    small += f" · ORBIT {exo_core.fmt_period(pl['orbit_s'])}"
+                    small = (small + " " if small else "") + f"○{exo_core.fmt_period(pl['orbit_s'])}"
                 if lt is None and not pl.get("calibrated") and sd != float("inf"):
-                    small += " · NOT CALIBRATED"
+                    small += " · CAL?"
                 tile("p_day", i_spin(pal["accent"]), day, small)
             if pl.get("rare"):
                 txt = " · ".join(f"{exo_core.ELEMENT_SYMBOL.get(n.lower(), n[:2])} {p:.1f}%" for n, p in pl["rare"])
                 tile("p_materials", i_hex(pal["accent"]), txt, "RARE MATERIALS")
             if pl["first_footfall"]:
-                tile("p_footfall", i_foot(pal["good"]), "×5", "FIRST FOOTFALL", bc=pal["good"], sc=pal["good"])
+                tile("p_footfall", i_foot(pal["good"]), "×5", "", bc=pal["good"], sc=pal["good"])
             if pl["species"] or pl["bio"]:
                 # species as codes with 3 pips
                 sp_list = pl["species"][:6]
@@ -1059,17 +1054,17 @@ class Plugin:
                                                 outline=pal["line"])
                 tile("p_species", None, None, None, custom=draw_species, cw=cw)
                 val = pl["exo_done"]
-                small = f"EXOBIO {pl['done']}/{pl['bio']}"
+                small = f"{pl['done']}/{pl['bio']}"
                 if pl["exo_pending"]:
-                    small += f" · +{exo_core.fmt_cr(pl['exo_pending'])}"
+                    small += f" +{exo_core.fmt_cr(pl['exo_pending'])}"
                 pv = pl.get("pred")
                 if not val and not pl["exo_pending"] and pv and pv[1] > 0:
                     rng = exo_core.fmt_range(pv[0], pv[1])
-                    tile("p_exobio", i_leaf_q(BIO), "≈" + rng, f"EST. · {pl['bio']} BIO",
+                    tile("p_exobio", i_leaf_q(BIO), "≈" + rng, "",
                          bc=BIO if pv[1] >= 10_000_000 else pal["title"])
                 else:
                     if pv and pv[1] > 0 and pl["done"] < pl["bio"]:
-                        small += f" · EST ≈{exo_core.fmt_cr(pv[1])}"
+                        small += f" ≈{exo_core.fmt_cr(pv[1])}"
                     tile("p_exobio", i_vial(pl["done"] / pl["bio"] if pl["bio"] else 0, BIO), exo_core.fmt_cr(val), small,
                          bc=BIO if val else pal["title"])
             smp = pl["sample"]
@@ -1079,13 +1074,13 @@ class Plugin:
                 icon = i_cross(col)
                 if smp.get("heading") is not None and smp.get("bearing") is not None:
                     icon = i_arrow(col, smp["bearing"] - smp["heading"])
-                tile("p_sample", icon, f"{smp['dist']:.0f}M", f"MIN {smp['need']} M · {'OK' if ok else 'TOO CLOSE'}",
+                tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
         if not tiles:
             tile(None, i_star("", None), "—", "WAITING FOR JOURNAL")
 
         # ---- layout: row 1 = system/route, row 2 = planet, missions last ----
-        pad, gap = 14, 14
+        pad, gap = 12, 11
         rows, cur, row_pals, cur_pal = [], [], [], main_pal
         row_kinds, cur_kind = [], "main"
         for t in tiles:
@@ -1110,7 +1105,7 @@ class Plugin:
 
         def tw(t):
             icon, big, small, bc, scol, custom, cw, bf = t
-            return cw if custom else ic + 6 + max(bf.measure(big), f_small.measure(small))
+            return cw if custom else ic + 6 + max(bf.measure(big), f_small.measure(small) if small else 0)
 
         row_w = [pad * 2 + 24 + sum(tw(t) for t in r) + gap * (len(r) - 1) for r in rows]
         # the main bar is always the widest row: if a row below is wider,
@@ -1152,8 +1147,11 @@ class Plugin:
                 else:
                     icon(x)
                     tx = x + ic + 6
-                    cv.create_text(tx, cy - 1, text=big, anchor="sw", font=bf, fill=bc)
-                    cv.create_text(tx, cy + 1, text=small, anchor="nw", font=f_small, fill=scol)
+                    if small:
+                        cv.create_text(tx, cy - 1, text=big, anchor="sw", font=bf, fill=bc)
+                        cv.create_text(tx, cy + 1, text=small, anchor="nw", font=f_small, fill=scol)
+                    else:
+                        cv.create_text(tx, cy, text=big, anchor="w", font=bf, fill=bc)
                 x += w
                 g = gaps[ri_]
                 if i < len(r) - 1:
