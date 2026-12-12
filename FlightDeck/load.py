@@ -943,7 +943,7 @@ class Plugin:
                 tile("s_sell", i_upload(pal["warn"]), "NO SALE", f"{uc} · {vg}", bc=pal["warn"])
             else:
                 tile("s_sell", i_upload(pal["accent"]), "—", f"{uc} · {vg}")
-            svc = [("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"]), ("SHIP", h["shipyard"]),
+            svc = [("UC", h["uc"]), ("VISTA", h["vg"]), ("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"]), ("SHIP", h["shipyard"]),
                    ("OUTF", h["outfitting"]), ("MAT", h["mattrader"]), ("TECH", h["techbroker"]),
                    ("IF", h["factors"]), ("BM", h["blackmarket"])]
             cw_s = sum(f_code.measure(t) + 10 for t, _ in svc) + 4

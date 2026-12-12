@@ -39,7 +39,7 @@ Each topic gets its own row. Rows only appear when they are relevant, and every 
 |---|---|
 | **Station** | Station name, type, your landing pad and the distance from the star. |
 | **Sell here** | How much of your unsold data you can sell at this station, and whether it has Universal Cartographics (`UC`) and Vista Genomics (`VISTA`). It turns red with `NO SALE` if you carry data that this station cannot buy. |
-| **Services** | Refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
+| **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
 | **Faction** | Controlling faction, allegiance, government and faction state (or economy). |
 | **Hull / refuel** | Hull integrity, how many tonnes of fuel you need to fill the tank, and whether you can repair here. |
 | **Cargo** | Value of your non-mission cargo at this market and how much has no demand. Prices appear after you open the commodity market. |
