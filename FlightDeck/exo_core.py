@@ -960,6 +960,11 @@ class ExoState:
                 nxt = j
                 break
         info["next_scoop"] = nxt
+        # FSD boost stars on the route ahead: neutron stars (N) and white dwarfs (D*)
+        cls_ahead = [str(r.get("StarClass", "")) for r in ahead[1:]]
+        info["boost"] = {"n": sum(1 for c in cls_ahead if c == "N"),
+                         "wd": sum(1 for c in cls_ahead if c.startswith("D")),
+                         "next": cls_ahead[0] if cls_ahead and (cls_ahead[0] == "N" or cls_ahead[0].startswith("D")) else None}
         info["next_scoop_class"] = ahead[nxt].get("StarClass") if nxt else None
         fuel = self.fuel_main
         if need and fuel is not None:

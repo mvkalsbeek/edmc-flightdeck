@@ -41,6 +41,7 @@ docs/screenshots/          README images (generated, synthetic data only)
   * missions = blue `#3fb6ff`
 
   All four can be changed in Settings. Red `#ff3b30` means a warning. Each row has its own dark background tint.
+* Keep tiles compact: icon + number first; the small line is short or empty. A tile's full name goes in `LONG_LABELS` (load.py); it is shown for `LABEL_SECONDS` when the tile's value changes. Do not add `LONG_LABELS` for values that change every second (timers, distances).
 * Every new tile needs:
   1. a key in `TILES` (label and group) in `load.py`,
   2. a `tile("<key>", ...)` call,

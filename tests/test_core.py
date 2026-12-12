@@ -148,6 +148,16 @@ def test_station_row():
     assert st.station_info() is None
 
 
+def test_route_boost_stars():
+    st = build()
+    st.route = fx.navroute()
+    st.route[1]["StarClass"], st.route[3]["StarClass"] = "N", "DA"
+    bo = st.route_info()["boost"]
+    assert bo == {"n": 1, "wd": 1, "next": "N"}
+    st.route = fx.navroute()
+    assert st.route_info()["boost"] == {"n": 0, "wd": 0, "next": None}
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

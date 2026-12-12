@@ -27,6 +27,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Est. best** | The bio body most likely to pay off, with a predicted value range. |
 | **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (ELW/WW/AW/terraformables). |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
+| **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Warnings** | `SCOOP · LAST CHANCE` if the next scoopable star on the route is out of range with your current fuel. |
@@ -91,6 +92,8 @@ Open **EDMC → Settings → FlightDeck**:
 ![Settings](docs/screenshots/settings.png)
 
 * Every tile can be switched on or off.
+* **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
+* **Full labels on change**: when a value changes, its tile shows the full label (e.g. `BODIES SCANNED`) for 4 seconds, then returns to the compact view.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
 * Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.

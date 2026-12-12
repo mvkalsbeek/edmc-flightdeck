@@ -15,6 +15,7 @@ import logging
 import re
 import os
 import sys
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -61,6 +62,19 @@ DEFAULTS = {
     "show_station": True,
     "only_when_game_focused": True,
     "hide_on_maps": True,
+    "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
+    "labels_on_change": True,    # show the full label for a few seconds when a value changes
+}
+LABEL_SECONDS = 4
+COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
+# full labels, shown briefly when a tile's value changes
+LONG_LABELS = {
+    "unsold": "UNSOLD DATA", "star": "STAR", "bodies": "BODIES SCANNED", "firstdisc": "FIRST DISCOVERIES",
+    "bio": "BIO SIGNALS", "est_best": "BEST BIO BODY", "value": "SYSTEM VALUE", "route": "JUMPS LEFT",
+    "boost": "BOOST STARS", "fuel": "FUEL", "missions": "MISSIONS", "m_dest": "DESTINATIONS",
+    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "s_ship": "HULL", "s_cargo": "CARGO VALUE",
+    "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY", "p_footfall": "FIRST FOOTFALL",
+    "p_exobio": "EXOBIOLOGY",
 }
 
 TRANSPARENT = "#010203"
@@ -126,7 +140,7 @@ TILES = [  # (key, label in settings, row)
     ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
     ("bio", "Bio signals", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
-    ("fuel", "Fuel", "Main bar"), ("scoop_timer", "Scoop timer", "Main bar"),
+    ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"), ("scoop_timer", "Scoop timer", "Main bar"),
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
@@ -140,6 +154,7 @@ TILES = [  # (key, label in settings, row)
 ]
 TILE_DEFAULTS = {k: True for k, _, _ in TILES}
 TILE_DEFAULTS["p_materials"] = False
+TILE_DEFAULTS["boost"] = False
 
 
 class Plugin:
@@ -157,6 +172,11 @@ class Plugin:
         self.dirty = True
         self.vars = {}
         self.plugin_dir = _here
+        self.hardpoints = False
+        self.label_seen: dict[str, tuple] = {}   # tile key -> (value, time it changed)
+        self.label_until = 0.0                   # re-render when the last highlight ends
+        self.cur_alpha = None
+        self.labels_primed = False
 
     # ---------------- settings ----------------
     def settings_path(self):
@@ -260,6 +280,7 @@ class Plugin:
         if sys.platform == "win32":
             self.top.attributes("-transparentcolor", TRANSPARENT)
             self.top.attributes("-alpha", float(self.settings["alpha"]))
+            self.cur_alpha = float(self.settings["alpha"])
         self.canvas = tk.Canvas(self.top, bg=TRANSPARENT, highlightthickness=0, bd=0)
         self.canvas.pack()
         self.head_family = pick_family(self.root, "Orbitron", ["Bahnschrift", "Segoe UI"])
@@ -303,6 +324,8 @@ class Plugin:
         if s["hide_on_maps"] and self.gui_focus in (6, 7):  # galaxy / system map
             return False
         if s["only_when_game_focused"] and not self.game_focused():
+            return False
+        if s.get("combat_mode") == "hide" and self.hardpoints:
             return False
         return True
 
@@ -466,9 +489,25 @@ class Plugin:
 
         enabled = self.settings.get("tiles", {})
 
+        now_t = time.monotonic()
+        show_labels = self.settings.get("labels_on_change", True)
+
         def tile(key, *args, **kw):
             if key and not enabled.get(key, TILE_DEFAULTS.get(key, True)):
                 return
+            if key in LONG_LABELS and len(args) >= 3 and args[1] is not None:
+                big = args[1]
+                prev = self.label_seen.get(key)
+                if prev is None:
+                    # a tile that appears later also gets its label; not on the first render
+                    self.label_seen[key] = (big, now_t if self.labels_primed else 0.0)
+                elif prev[0] != big:
+                    self.label_seen[key] = (big, now_t)
+                changed_at = self.label_seen[key][1]
+                if show_labels and changed_at and now_t - changed_at < LABEL_SECONDS:
+                    small = args[2] or ""
+                    args = (args[0], big, LONG_LABELS[key] + (" · " + small if small else "")) + tuple(args[3:])
+                    self.label_until = max(self.label_until, changed_at + LABEL_SECONDS)
             _tile(*args, **kw)
 
         def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None):
@@ -770,6 +809,15 @@ class Plugin:
                 cv.create_line(hx, hy, cx0 + r - 1, hy + 1, fill=col, width=3)  # jaw 2
             return f
 
+        def i_bolt(col):
+            def f(x):
+                w, h = ic - 6, ic
+                x1 = x + 3
+                cv.create_polygon(x1 + w * 0.6, cy - h // 2, x1, cy + 2, x1 + w * 0.45, cy + 2,
+                                  x1 + w * 0.3, cy + h // 2, x1 + w, cy - 3, x1 + w * 0.55, cy - 3,
+                                  fill=col, outline="")
+            return f
+
         def i_arrow(col, angle):
             import math as _m
             P_ = pal
@@ -829,6 +877,14 @@ class Plugin:
                 tile("route", i_chevrons(pal["good"]), "✔", "", bc=pal["good"])
             else:
                 tile("route", i_chevrons(pal["accent"]), f"{ri['jumps']}", f"{ri['ly']:.0f} LY")
+            bo = ri.get("boost")
+            if bo and (bo["n"] or bo["wd"]):
+                nxt_b = bo["next"]
+                bcol = pal["good"] if nxt_b else None
+                small = f"{bo['wd']} WD" if bo["wd"] else ""
+                if nxt_b:
+                    small = ("NEXT N" if nxt_b == "N" else "NEXT WD") + (" · " + small if small else "")
+                tile("boost", i_bolt(bcol or pal["accent"]), f"{bo['n']} N", small, bc=bcol, sc=bcol)
             fuel, tank = ri.get("fuel"), ri.get("tank")
             if fuel is not None:
                 ok = ri.get("fuel_left_at_dest") is None or ri["fuel_left_at_dest"] >= 0
@@ -1169,6 +1225,7 @@ class Plugin:
                 x += g
         H = len(rows) * H
         cv.configure(width=W, height=H)
+        self.labels_primed = True
         if self.panel_label is not None:
             lines = self.state.lines(True, True, True)
             summary = [r[0] for r in lines if r[1] not in ("head", "bar") and r[0]][:4]
@@ -1180,6 +1237,15 @@ class Plugin:
             if self.top is not None:
                 if self.state.scooping:
                     self.dirty = True
+                if self.label_until and time.monotonic() >= self.label_until:
+                    self.label_until = 0.0
+                    self.dirty = True
+                want = float(self.settings["alpha"])
+                if self.settings.get("combat_mode") == "dim" and self.hardpoints:
+                    want *= COMBAT_DIM
+                if want != self.cur_alpha:
+                    self.top.attributes("-alpha", want)
+                    self.cur_alpha = want
                 if self.dirty:
                     self.render()
                 if self.should_show():
@@ -1261,6 +1327,7 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
 def dashboard_entry(cmdr, is_beta, entry):
     try:
         P.gui_focus = entry.get("GuiFocus", 0) or 0
+        P.hardpoints = bool((entry.get("Flags") or 0) & (1 << 6))   # hardpoints deployed
         P.state.status(entry)
         P.dirty = True
     except Exception as e:
@@ -1294,6 +1361,8 @@ def plugin_prefs(parent, cmdr, is_beta):
         "y": tk.StringVar(value=str(s["y"])),
         "font_size": tk.StringVar(value=str(s["font_size"])),
         "alpha": tk.StringVar(value=str(s["alpha"])),
+        "combat_mode": tk.StringVar(value=s.get("combat_mode", "dim")),
+        "labels_on_change": tk.BooleanVar(value=s.get("labels_on_change", True)),
     }
     Chk = nb.Checkbutton if nb else ttk.Checkbutton
     Lbl = nb.Label if nb else ttk.Label
@@ -1304,11 +1373,15 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("only_when_game_focused", "Only show when Elite has focus"),
                       ("hide_on_maps", "Hide on galaxy/system map"),
                       ("show_missions", "Show mission row (only with active missions)"),
-                      ("show_station", "Show station row (only while docked)")]:
+                      ("show_station", "Show station row (only while docked)"),
+                      ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10); r += 1
     Lbl(frame, text="Layout").grid(row=r, column=0, sticky="w", padx=10)
     ttk.Combobox(frame, textvariable=P.vars["layout"], values=["bar", "panels"], state="readonly", width=10).grid(
         row=r, column=1, sticky="w"); r += 1
+    Lbl(frame, text="Hardpoints deployed").grid(row=r, column=0, sticky="w", padx=10)
+    ttk.Combobox(frame, textvariable=P.vars["combat_mode"], values=["dim", "hide", "off"], state="readonly",
+                 width=10).grid(row=r, column=1, sticky="w"); r += 1
     for key, text in [("bar_y", "Bar: offset from top (px)"), ("bar_x_offset", "Bar: horizontal offset from centre (px)"),
                       ("bar_margin", "Bar: extra margin vs. row below (px)"),
                       ("x", "Panels: position X (px)"), ("y", "Panels: position Y (px)"), ("font_size", "Font size"),
@@ -1349,6 +1422,8 @@ def prefs_changed(cmdr, is_beta):
                 s[key] = v if re.fullmatch(r"#[0-9a-fA-F]{6}", v) else DEFAULTS[key]
             elif key == "layout":
                 s[key] = "bar" if var.get() == "bar" else "panels"
+            elif key == "combat_mode":
+                s[key] = var.get() if var.get() in ("dim", "hide", "off") else "dim"
             elif key in ("x", "y", "font_size", "width", "bar_y", "bar_x_offset", "bar_margin"):
                 s[key] = int(float(var.get()))
             elif key == "alpha":
