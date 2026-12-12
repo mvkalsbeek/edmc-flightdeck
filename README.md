@@ -46,7 +46,7 @@ When you target a station in the current system, the row shows that station befo
 
 Where the targeted station's data comes from:
 1. **Your own last visit.** FlightDeck reads all your journals at startup, so every station you ever docked at is known, as it was at that visit.
-2. **EDSM**, for stations you never visited. FlightDeck asks EDSM once per system for the station list. EDSM data comes from other players and can be out of date, for example missing a recently added Vista Genomics. You can turn this off in Settings; FlightDeck then sends nothing.
+2. **EDSM** (optional, off by default), for stations you never visited. FlightDeck asks EDSM once per system for the station list. EDSM data comes from other players and can be out of date, for example missing a recently added Vista Genomics. Turn it on in Settings if you want it; when it is off, FlightDeck sends nothing.
    Fleet carriers are matched on their callsign, so a carrier you docked at before is recognised in any system.
 3. **Only the name.** Offline and never visited: the row shows the name and `?`, without services.
 
@@ -108,7 +108,7 @@ Open **EDMC → Settings → FlightDeck**:
 * Every tile can be switched on or off.
 * **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
 * **Full labels on change**: when a value changes, its tile shows the full label (e.g. `BODIES SCANNED`) for 4 seconds, then returns to the compact view.
-* **Look up targeted stations on EDSM**: on by default. Sends only the system name to EDSM, and only when you target a station you never docked at.
+* **Look up targeted stations on EDSM**: off by default, because FlightDeck sticks to game data. Sends only the system name to EDSM, and only when you target a station you never docked at.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
 * Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.

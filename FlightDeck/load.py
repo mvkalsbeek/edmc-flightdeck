@@ -63,7 +63,7 @@ DEFAULTS = {
     "show_unsold": True,
     "show_missions": True,
     "show_station": True,
-    "online_stations": True,     # look up a targeted station you never visited on EDSM
+    "online_stations": False,    # look up a targeted station you never visited on EDSM (not game data)
     "only_when_game_focused": True,
     "hide_on_maps": True,
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
@@ -194,7 +194,7 @@ class Plugin:
     # ---------------- online station lookup ----------------
     def maybe_lookup(self):
         """Ask EDSM about the stations in this system when a targeted station is unknown."""
-        if not self.settings.get("online_stations", True):
+        if not self.settings.get("online_stations", False):
             return
         w = self.state.wants_online()
         if not w or not w[1]:
@@ -1578,7 +1578,7 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_unsold": tk.BooleanVar(value=s.get("show_unsold", True)),
         "show_missions": tk.BooleanVar(value=s.get("show_missions", True)),
         "show_station": tk.BooleanVar(value=s.get("show_station", True)),
-        "online_stations": tk.BooleanVar(value=s.get("online_stations", True)),
+        "online_stations": tk.BooleanVar(value=s.get("online_stations", False)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
         "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
