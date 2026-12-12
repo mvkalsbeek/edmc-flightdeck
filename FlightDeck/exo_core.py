@@ -450,6 +450,9 @@ class ExoState:
         self.target_system = ""
         # station (while docked) and ship condition
         self.station: dict | None = None
+        # bodies where first footfall is gone although Scan says WasFootfalled false:
+        # a settlement is there (the flag is unreliable on such bodies) or you walked there yourself
+        self.footfall_taken: set[tuple] = set()
         # station you have targeted (Status.json Destination) and what we know about stations
         self.destination: dict | None = None
         self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
@@ -621,7 +624,7 @@ class ExoState:
             b.temp = e.get("SurfaceTemperature", 0) or 0
             b.was_discovered = e.get("WasDiscovered", True)
             b.was_mapped = e.get("WasMapped", True)
-            b.was_footfalled = e.get("WasFootfalled", True)
+            b.was_footfalled = e.get("WasFootfalled", True) or (self.address, b.id) in self.footfall_taken
             b.atmo_type = e.get("AtmosphereType", "") or ""
             b.volcanism = e.get("Volcanism", "") or ""
             b.dist_ls = e.get("DistanceFromArrivalLS", 0) or 0
@@ -818,6 +821,12 @@ class ExoState:
                 self.station, pad=None, source="visit", updated=e.get("timestamp"))
         elif ev in ("Undocked", "FSDJump", "Died") or (ev == "Location" and not e.get("Docked")):
             self.station = None
+        if (ev == "ApproachSettlement" or (ev == "Disembark" and e.get("OnPlanet"))) and e.get("BodyID") is not None:
+            if e.get("SystemAddress") in (None, self.address):
+                self.footfall_taken.add((self.address, e["BodyID"]))
+                b = self.bodies.get(e["BodyID"])
+                if b:
+                    b.was_footfalled = True
         if ev == "FSSSignalDiscovered" and e.get("IsStation") and e.get("SignalName"):
             if e.get("SystemAddress") in (None, self.address):
                 t = SIGNAL_STATION_TYPES.get(str(e.get("SignalType") or "").lower(), "")

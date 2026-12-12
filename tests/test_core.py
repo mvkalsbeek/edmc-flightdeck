@@ -199,6 +199,18 @@ def test_footfall_state():
     assert c.hud_data(st)["planet"]["footfall"] is False
     st.bodies[1].landable = False
     assert c.hud_data(st)["planet"]["footfall"] is None
+    # a settlement on the body: the game's WasFootfalled flag is not trusted, also after a rescan
+    st = build()
+    st.journal({"timestamp": fx.ts(50), "event": "ApproachSettlement", "Name": "Demo Outpost", "BodyID": 1,
+                "SystemAddress": fx.SYS_A["addr"], "BodyName": st.bodies[1].name})
+    assert c.hud_data(st)["planet"]["footfall"] is False
+    st.journal(fx.planet_scan(fx.SYS_A, 51, 1, "1", discovered=False))
+    assert c.hud_data(st)["planet"]["footfall"] is False
+    # stepping out yourself takes it too
+    st = build()
+    st.journal({"timestamp": fx.ts(52), "event": "Disembark", "SRV": False, "OnPlanet": True, "BodyID": 1,
+                "SystemAddress": fx.SYS_A["addr"], "Body": st.bodies[1].name})
+    assert c.hud_data(st)["planet"]["footfall"] is False
 
 
 def test_route_boost_stars():

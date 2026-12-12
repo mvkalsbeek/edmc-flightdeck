@@ -71,7 +71,7 @@ Hull/refuel and cargo value only appear when the station's services are known, a
 | **Local time** | Local solar time and time until sunrise or sunset, after a one-time calibration (see below). |
 | **Solar day** | Length of a day, calculated from rotation *and* the orbit around the star, plus the orbital period. Tidally locked and retrograde bodies are marked. |
 | **Rare materials** | Grade 3 and 4 materials on the body. Off by default. |
-| **First footfall** | `FIRST FOOTFALL!` appears only when nobody has set foot here yet, so exobiology is worth ×5. No tile means it is taken. |
+| **First footfall** | `FIRST FOOTFALL!` appears only when nobody has set foot here yet, so exobiology is worth ×5. No tile means it is taken. Bodies with a settlement never show it: the game reports them as not footfalled, but that flag is not reliable there. |
 | **Species** | Each species on the planet with 3 sample pips. Unknown species show as `????`. |
 | **Exobio** | Exobiology value collected so far, the value still in progress and the estimate for the rest. |
 | **Sample distance** | Distance to your previous sample of the current species against the genus' minimum colony distance, with a compass arrow pointing to that sample. |
