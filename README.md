@@ -37,12 +37,23 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 
 ![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
 
-### Station row (purple, only while docked)
+### Station row (purple, while docked or with a station targeted)
 ![Station row](docs/screenshots/row-station.png)
+
+When you target a station in the current system, the row shows that station before you get there. The station icon then sits inside target-lock corners, and the pad tile shows the largest pad (`PAD M` means no large pad).
+
+![Station row for a targeted station](docs/screenshots/row-station-target.png)
+
+Where the targeted station's data comes from:
+1. **Your own last visit.** FlightDeck reads all your journals at startup, so every station you ever docked at is known, as it was at that visit.
+2. **EDSM**, for stations you never visited. FlightDeck asks EDSM once per system for the station list. EDSM data comes from other players and can be out of date, for example missing a recently added Vista Genomics. You can turn this off in Settings; FlightDeck then sends nothing.
+3. **Only the name.** Offline and never visited: the row shows the name and `?`, without services.
+
+Hull/refuel and cargo value only appear when the station's services are known, and cargo value only while docked.
 
 | Tile | What it shows |
 |---|---|
-| **Station** | Station name, type, your landing pad and the distance from the star. |
+| **Station** | Station name, your landing pad (or the largest pad, for a target) and the distance from the star. |
 | **Sell here** | How much of your unsold data you can sell at this station, Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
 | **Faction** | Controlling faction, allegiance and faction state. The icon shows the allegiance: star = Federation, crown = Empire, linked nodes = Alliance, open ring = Independent, square = other. These are FlightDeck's own symbols, not the game's logos. |
@@ -96,6 +107,7 @@ Open **EDMC → Settings → FlightDeck**:
 * Every tile can be switched on or off.
 * **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
 * **Full labels on change**: when a value changes, its tile shows the full label (e.g. `BODIES SCANNED`) for 4 seconds, then returns to the compact view.
+* **Look up targeted stations on EDSM**: on by default. Sends only the system name to EDSM, and only when you target a station you never docked at.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
 * Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.

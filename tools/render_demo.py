@@ -52,6 +52,14 @@ def scenario(name):
             st.journal(e)
         st.set_market(fx.market())
         st.status({"Flags": 1 << 0, "Flags2": 0, "Fuel": {"FuelMain": 21.0}, "Cargo": 23.0})
+    elif name == "target":
+        # in supercruise with a station targeted that you never visited (data from EDSM)
+        st.current_body_id, st.current_body_name = None, ""
+        st.journal({"timestamp": fx.ts(42), "event": "FSSSignalDiscovered", "SystemAddress": fx.SYS_A["addr"],
+                    "SignalName": "Nowhere Hub", "SignalType": "Outpost", "IsStation": True})
+        st.set_online_stations(fx.SYS_A["addr"], fx.edsm_stations())
+        st.status({"Flags": (1 << 4), "Flags2": 0, "Fuel": {"FuelMain": 24.0},
+                   "Destination": {"System": fx.SYS_A["addr"], "Body": 12, "Name": "Nowhere Hub"}})
     elif name == "scoop":
         # in space, scooping at the last scoopable star with a low tank
         st.current_body_id, st.current_body_name = None, ""
@@ -125,4 +133,5 @@ if __name__ == "__main__":
     shoot("scoop", 60)
     shoot("full", 175, rows={"main": "row-main.png", "planet": "row-planet.png", "missions": "row-missions.png"})
     shoot("docked", 175, rows={"station": "row-station.png"})
+    shoot("target", 120, rows={"station": "row-station-target.png"})
     shoot_icons()

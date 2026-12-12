@@ -16,6 +16,7 @@ import logging
 import re
 import os
 import sys
+import threading
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -62,12 +63,15 @@ DEFAULTS = {
     "show_unsold": True,
     "show_missions": True,
     "show_station": True,
+    "online_stations": True,     # look up a targeted station you never visited on EDSM
     "only_when_game_focused": True,
     "hide_on_maps": True,
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
     "labels_on_change": True,    # show the full label for a few seconds when a value changes
 }
 LABEL_SECONDS = 4
+EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
+LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
 COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
 # full labels, shown briefly when a tile's value changes
 LONG_LABELS = {
@@ -184,6 +188,36 @@ class Plugin:
         self.label_until = 0.0                   # re-render when the last highlight ends
         self.cur_alpha = None
         self.labels_primed = False
+        self._lookups: dict = {}          # system address -> time of the last EDSM request
+        self._online_results: list = []   # (address, answer) handed over from the lookup thread
+
+    # ---------------- online station lookup ----------------
+    def maybe_lookup(self):
+        """Ask EDSM about the stations in this system when a targeted station is unknown."""
+        if not self.settings.get("online_stations", True):
+            return
+        w = self.state.wants_online()
+        if not w or not w[1]:
+            return
+        addr, name = w
+        now = time.monotonic()
+        if now - self._lookups.get(addr, -1e9) < LOOKUP_RETRY:
+            return
+        self._lookups[addr] = now
+        threading.Thread(target=self._fetch_stations, args=(addr, name), daemon=True).start()
+
+    def _fetch_stations(self, addr, name):
+        # runs in a worker thread: no Tk calls here, the result is picked up by tick()
+        try:
+            import requests
+            r = requests.get(EDSM_STATIONS, params={"systemName": name}, timeout=15,
+                             headers={"User-Agent": f"EDMC-{PLUGIN_NAME}/{VERSION}"})
+            r.raise_for_status()
+            data = r.json()
+        except Exception as e:   # offline, EDSM down, bad answer: just show what we know
+            logger.info(f"EDSM station lookup for {name} failed: {e}")
+            return
+        self._online_results.append((addr, data))
 
     # ---------------- settings ----------------
     def settings_path(self):
@@ -869,13 +903,20 @@ class Plugin:
                     box(*P(x, 2, 2), *P(x, 10, 10), col)
             return soft(("allegiance", a, col), body)
 
-        def i_station(col):
-            # ring station with its docking slot
+        def i_station(col, target=False):
+            # ring station with its docking slot; targeted: smaller, inside target-lock corners
             def body(x):
                 cx0, cy0 = P(x, 6, 6)
-                ring(cx0, cy0, 5.4 * u, col)
-                box(*P(x, 3.6, 5), *P(x, 8.4, 7), col)
-            return soft(("station", col), body)
+                if not target:
+                    ring(cx0, cy0, 5.4 * u, col)
+                    box(*P(x, 3.6, 5), *P(x, 8.4, 7), col)
+                    return
+                ring(cx0, cy0, 3.4 * u, col)
+                box(*P(x, 4.5, 5.4), *P(x, 7.5, 6.6), col)
+                for (ax, ay), (dx, dy) in (((0, 0), (1, 1)), ((12, 0), (-1, 1)), ((0, 12), (1, -1)),
+                                           ((12, 12), (-1, -1))):
+                    ln(*pts(x, (ax, ay + 3 * dy), (ax, ay), (ax + 3 * dx, ay)), col=col)
+            return soft(("station", col, target), body)
 
         def i_upload(col):
             def body(x):
@@ -935,7 +976,8 @@ class Plugin:
                 ("fed", i_allegiance("Federation", pal["accent"])), ("emp", i_allegiance("Empire", pal["accent"])),
                 ("all", i_allegiance("Alliance", pal["accent"])), ("ind", i_allegiance("Independent", pal["accent"])),
                 ("other", i_allegiance("", pal["accent"])),
-                ("station", i_station(pal["accent"])), ("upload", i_upload(pal["accent"])),
+                ("station", i_station(pal["accent"])), ("target stn", i_station(pal["accent"], True)),
+                ("upload", i_upload(pal["accent"])),
                 ("wrench", i_wrench(pal["accent"])), ("bolt", i_bolt(pal["accent"])),
                 ("arrow", i_arrow(pal["accent"], 40)),
             ]
@@ -1136,14 +1178,20 @@ class Plugin:
             bits = []
             if si["pad"]:
                 bits.append(f"PAD {si['pad']}")
+            elif si["target"] and si["max_pad"]:
+                bits.append(f"PAD {si['max_pad']}")   # largest pad there
             if si["dist_ls"]:
                 bits.append(f"{exo_core.fmt_cr(si['dist_ls'])} LS")
-            tile("s_name", i_station(pal["accent"]), name, " · ".join(bits), bf=f_bigtext)
+            if si["target"] and not si["known"]:
+                bits.append("?")   # services unknown: never visited and no online data
+            tile("s_name", i_station(pal["accent"], si["target"]), name, " · ".join(bits), bf=f_bigtext)
             h = si["has"]
             # what you carry but cannot sell here
             carried = (("UC", si["carto"], h["uc"]), ("VISTA", si["bio"], h["vg"]))
             miss = [w for w, amt, ok_ in carried if amt and not ok_]
-            if si["sell_here"]:
+            if not si["known"]:
+                pass
+            elif si["sell_here"]:
                 tile("s_sell", i_upload(pal["good"]), exo_core.fmt_cr(si["sell_here"]),
                      ("NO " + "/".join(miss)) if miss else "", bc=pal["good"], sc=pal["warn"])
             elif miss:
@@ -1168,13 +1216,14 @@ class Plugin:
                         cv.create_text(xx + w // 2, y1 + ph // 2 + 1, text=t, font=f_code,
                                        fill=P_["title"] if on else P_["faint"])
                         xx += w + 3
-            tile("s_services", None, None, None, custom=draw_services, cw=cw_s)
+            if si["known"]:
+                tile("s_services", None, None, None, custom=draw_services, cw=cw_s)
             if si["faction"]:
                 fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
                 fb = [x.upper()[:12] for x in (si["allegiance"], si["faction_state"]) if x]
                 tile("s_faction", i_allegiance(si["allegiance"], pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
             hull, fm = si["hull"], si["fuel_missing"]
-            if hull is not None or fm is not None:
+            if (hull is not None or fm is not None) and si["known"]:
                 parts = []
                 warn = False
                 if fm is not None:
@@ -1190,7 +1239,7 @@ class Plugin:
                 tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
                      sc=pal["warn"] if warn else None)
             cg = si.get("cargo")
-            if cg and cg["priced"]:   # cargo value at this market (hold gauge is in the main bar)
+            if cg and cg["priced"] and not si["target"]:   # cargo value at this market (hold gauge is in the main bar)
                 if cg["value"]:
                     small = f"{cg['sellable']}T" + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
                     tile("s_cargo", i_tag(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
@@ -1410,6 +1459,10 @@ class Plugin:
             if self.top is not None:
                 if self.state.scooping:
                     self.dirty = True
+                while self._online_results:
+                    addr, data = self._online_results.pop(0)
+                    self.state.set_online_stations(addr, data)
+                    self.dirty = True
                 if self.label_until and time.monotonic() >= self.label_until:
                     self.label_until = 0.0
                     self.dirty = True
@@ -1507,6 +1560,7 @@ def dashboard_entry(cmdr, is_beta, entry):
         # means scanners/utilities are deployed, and in supercruise (bit 4) you cannot fight.
         P.hardpoints = bool(fl & (1 << 6)) and not fl & (1 << 27) and not fl & (1 << 4)
         P.state.status(entry)
+        P.maybe_lookup()
         P.dirty = True
     except Exception as e:
         logger.exception(f"dashboard_entry error: {e}")
@@ -1524,6 +1578,7 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_unsold": tk.BooleanVar(value=s.get("show_unsold", True)),
         "show_missions": tk.BooleanVar(value=s.get("show_missions", True)),
         "show_station": tk.BooleanVar(value=s.get("show_station", True)),
+        "online_stations": tk.BooleanVar(value=s.get("online_stations", True)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
         "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
@@ -1552,7 +1607,8 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("only_when_game_focused", "Only show when Elite has focus"),
                       ("hide_on_maps", "Hide on galaxy/system map"),
                       ("show_missions", "Show mission row (only with active missions)"),
-                      ("show_station", "Show station row (only while docked)"),
+                      ("show_station", "Show station row (while docked or with a station targeted)"),
+                      ("online_stations", "Look up targeted stations you never visited on EDSM"),
                       ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
         r += 1

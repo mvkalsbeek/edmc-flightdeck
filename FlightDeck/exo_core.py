@@ -170,6 +170,88 @@ def station_type_label(t: str) -> str:
     return STATION_TYPES.get((t or "").lower(), (t or "STATION").upper())
 
 
+# FSSSignalDiscovered SignalType -> journal StationType
+SIGNAL_STATION_TYPES = {
+    "stationcoriolis": "Coriolis", "stationoneilorbis": "Orbis", "stationbernalsphere": "Bernal",
+    "stationoneilcylinder": "Ocellus", "outpost": "Outpost", "stationasteroid": "AsteroidBase",
+    "stationmegaship": "MegaShip", "megaship": "MegaShip", "fleetcarrier": "FleetCarrier",
+    "stationdodec": "Dodec",
+}
+
+# EDSM station type -> journal StationType
+EDSM_STATION_TYPES = {
+    "coriolis starport": "Coriolis", "orbis starport": "Orbis", "ocellus starport": "Ocellus",
+    "dodec starport": "Dodec", "outpost": "Outpost", "planetary port": "CraterPort",
+    "planetary outpost": "CraterOutpost", "asteroid base": "AsteroidBase", "mega ship": "MegaShip",
+    "fleet carrier": "FleetCarrier", "odyssey settlement": "OnFootSettlement",
+    "space construction depot": "SpaceConstructionDepot",
+    "planetary construction depot": "PlanetaryConstructionDepot",
+}
+
+# EDSM "otherServices" names (lower case, matched as substrings) -> journal StationServices
+EDSM_SERVICES = (
+    ("universal cartographics", "exploration"), ("vista genomics", "vistagenomics"),
+    ("refuel", "refuel"), ("repair", "repair"), ("restock", "rearm"), ("rearm", "rearm"),
+    ("material trader", "materialtrader"), ("technology broker", "techbroker"),
+    ("interstellar factors", "facilitator"), ("black market", "blackmarket"),
+)
+
+# biggest landing pad per station type, when the pad counts are unknown
+_NO_LARGE_PAD = {"outpost", "crateroutpost"}
+
+
+def max_pad(st: dict) -> str | None:
+    """Largest landing pad of a station: 'L', 'M', 'S' or None when unknown."""
+    pads = st.get("pads") or {}
+    if pads:
+        for k, letter in (("Large", "L"), ("Medium", "M"), ("Small", "S")):
+            if pads.get(k):
+                return letter
+        return None
+    t = (st.get("type") or "").lower()
+    if not t:
+        return None
+    if t in _NO_LARGE_PAD:
+        return "M"
+    return "L"
+
+
+def edsm_stations(data) -> dict:
+    """Turn an EDSM api-system-v1/stations answer into {name lower: station dict}.
+
+    Field names as documented by EDSM; anything missing is simply left empty."""
+    out: dict[str, dict] = {}
+    if not isinstance(data, dict):
+        return out
+    for x in data.get("stations") or []:
+        if not isinstance(x, dict) or not x.get("name"):
+            continue
+        sv = set()
+        if x.get("haveMarket"):
+            sv.add("commodities")
+        if x.get("haveShipyard"):
+            sv.add("shipyard")
+        if x.get("haveOutfitting"):
+            sv.add("outfitting")
+        for o in x.get("otherServices") or []:
+            o = str(o).lower()
+            for needle, key in EDSM_SERVICES:
+                if needle in o:
+                    sv.add(key)
+        fac = x.get("controllingFaction") or {}
+        upd = x.get("updateTime") or {}
+        out[str(x["name"]).lower()] = {
+            "name": x["name"], "type": EDSM_STATION_TYPES.get(str(x.get("type") or "").lower(), ""),
+            "market_id": x.get("marketId"), "pad": None, "dist_ls": x.get("distanceToArrival"),
+            "services": sv, "faction": fac.get("name", "") if isinstance(fac, dict) else "",
+            "faction_state": "", "government": x.get("government") or "",
+            "allegiance": x.get("allegiance") or "", "economy": x.get("economy") or "",
+            "pads": {}, "source": "edsm",
+            "updated": upd.get("information") if isinstance(upd, dict) else None,
+        }
+    return out
+
+
 def load_navroute(path: str):
     import json
     try:
@@ -365,6 +447,11 @@ class ExoState:
         self.target_system = ""
         # station (while docked) and ship condition
         self.station: dict | None = None
+        # station you have targeted (Status.json Destination) and what we know about stations
+        self.destination: dict | None = None
+        self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
+        self.online_stations: dict[int, dict] = {}   # system address -> {name lower: station dict}
+        self.signal_stations: dict[str, str] = {}    # name lower -> StationType, from FSS signals here
         self.last_pad: tuple | None = None   # (MarketID, pad number) from DockingGranted
         self.hull: float | None = None       # 0..1
         self.cargo_items: dict[str, dict] = {}   # non-mission cargo: key -> {name, count}
@@ -383,6 +470,7 @@ class ExoState:
             cache[self.address] = {f: getattr(self, f) for f in self._SYS_FIELDS}
         self.system = name
         self.address = address
+        self.signal_stations = {}
         self.last_sampling = None  # species currently being sampled
         old = cache.get(address) if address is not None else None
         if old:
@@ -647,7 +735,52 @@ class ExoState:
         else:
             self.lat = self.lon = None
         self.landed = bool(flags & (1 << 1)) or self.on_foot or self.in_srv
+        dest = s.get("Destination")
+        self.destination = dest if isinstance(dest, dict) and dest.get("Name") else None
         return True
+
+    def set_online_stations(self, address, data):
+        """Store an EDSM stations answer for a system (see edsm_stations)."""
+        self.online_stations[address] = edsm_stations(data)
+
+    def target_name(self) -> str | None:
+        """Name of the targeted destination when it is something in this system (not a body)."""
+        d = self.destination
+        if not d or self.address is None or d.get("System") != self.address:
+            return None
+        name = d.get("Name_Localised") or d.get("Name") or ""
+        if not name or name.startswith("$") or name.lower() == (self.system or "").lower():
+            return None
+        if any(b.name.lower() == name.lower() for b in self.bodies.values()):
+            return None
+        return name
+
+    def target_station(self) -> dict | None:
+        """The targeted station: from your own last visit, else EDSM, else just its FSS signal."""
+        name = self.target_name()
+        if not name:
+            return None
+        k = name.lower()
+        st = self.station_cache.get(f"{self.address}|{k}")
+        if st:
+            return st
+        st = (self.online_stations.get(self.address) or {}).get(k)
+        if st:
+            return st
+        if k in self.signal_stations:
+            return {"name": name, "type": self.signal_stations[k], "market_id": None, "pad": None,
+                    "dist_ls": None, "services": None, "faction": "", "faction_state": "", "government": "",
+                    "allegiance": "", "economy": "", "pads": {}, "source": "signal"}
+        return None
+
+    def wants_online(self) -> tuple | None:
+        """(address, system name) when a targeted name is unknown and EDSM was not asked yet."""
+        name = self.target_name()
+        if not name or self.address in self.online_stations:
+            return None
+        if f"{self.address}|{name.lower()}" in self.station_cache:
+            return None
+        return (self.address, self.system)
 
     # -- missions ----------------------------------------------------------------
     # -- station & ship ---------------------------------------------------------
@@ -660,6 +793,7 @@ class ExoState:
                 pad = self.last_pad[1]
             fac = e.get("StationFaction") or {}
             self.station = {
+                "source": "docked",
                 "name": e.get("StationName_Localised") or e.get("StationName", ""),
                 "type": e.get("StationType", ""), "market_id": e.get("MarketID"), "pad": pad,
                 "dist_ls": e.get("DistFromStarLS"),
@@ -670,8 +804,16 @@ class ExoState:
                 "economy": e.get("StationEconomy_Localised") or "",
                 "pads": e.get("LandingPads") or {},
             }
+            addr = e.get("SystemAddress", self.address)
+            self.station_cache[f"{addr}|{self.station['name'].lower()}"] = dict(
+                self.station, pad=None, source="visit", updated=e.get("timestamp"))
         elif ev in ("Undocked", "FSDJump", "Died") or (ev == "Location" and not e.get("Docked")):
             self.station = None
+        if ev == "FSSSignalDiscovered" and e.get("IsStation") and e.get("SignalName"):
+            if e.get("SystemAddress") in (None, self.address):
+                t = SIGNAL_STATION_TYPES.get(str(e.get("SignalType") or "").lower(), "")
+                name = e.get("SignalName_Localised") or e["SignalName"]
+                self.signal_stations[name.lower()] = t
         if ev == "Loadout" and e.get("CargoCapacity") is not None:
             self.cargo_cap = int(e["CargoCapacity"])
         if ev == "Loadout" and e.get("HullHealth") is not None:
@@ -714,11 +856,17 @@ class ExoState:
         return (used, self.cargo_cap)
 
     def station_info(self) -> dict | None:
-        """What matters while docked: pad, services, selling data/cargo, ship condition."""
+        """What matters while docked, or about the station you have targeted: pad, services,
+        selling data/cargo, ship condition. "target" is True for a targeted station."""
         st = self.station
+        target = False
         if not st:
-            return None
-        sv = st["services"]
+            st = self.target_station()
+            target = True
+            if not st:
+                return None
+        known = st["services"] is not None
+        sv = st["services"] or set()
         has = {
             "uc": "exploration" in sv, "vg": "vistagenomics" in sv,
             "refuel": "refuel" in sv, "repair": "repair" in sv, "rearm": "rearm" in sv,
@@ -747,6 +895,8 @@ class ExoState:
                     else:
                         cargo["no_demand"] += d["count"]
         return {
+            "target": target, "source": st.get("source", "docked"), "known": known,
+            "updated": st.get("updated"), "max_pad": max_pad(st),
             "name": st["name"], "type": st["type"], "pad": st["pad"], "dist_ls": st["dist_ls"],
             "has": has, "faction": st["faction"], "faction_state": st["faction_state"],
             "government": st["government"], "allegiance": st["allegiance"], "economy": st["economy"],

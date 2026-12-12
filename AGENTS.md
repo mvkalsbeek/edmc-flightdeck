@@ -46,7 +46,7 @@ docs/screenshots/          README images (generated, synthetic data only)
 * **Every tile has its own icon.** Icons are drawn with the helpers in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
 * Colours per row:
   * main = orange `#ff7100`
-  * station = purple `#c59bff` (only while docked)
+  * station = purple `#c59bff` (while docked, or for a targeted station in this system)
   * planet = green `#4fd46a`
   * missions = blue `#3fb6ff`
 
@@ -56,6 +56,7 @@ docs/screenshots/          README images (generated, synthetic data only)
   1. a key in `TILES` (label and group) in `load.py`,
   2. a `tile("<key>", ...)` call,
   3. a default in `TILE_DEFAULTS` if it should start disabled.
+* Network: the only online call is the optional EDSM station lookup (`Plugin.maybe_lookup`), in a worker thread that never touches Tk; `tick()` hands the answer to `ExoState.set_online_stations`. Ask once per system, fail quietly, and keep it switchable in Settings. Never send commander data.
 * Keep `exo_core.py` free of Tk and EDMC imports, so that it stays testable on any OS.
 * Python ≥ 3.11. EDMC 6 bundles Python 3.13. Use the standard library only, because EDMC plugins cannot pip-install.
 * New code comments in English. Older comments are partly in Dutch.

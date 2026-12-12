@@ -149,6 +149,41 @@ def test_station_row():
     assert st.station_info() is None
 
 
+def test_target_station():
+    st = build(fx.scenario_exploration() + fx.docked())
+    st.journal({"timestamp": fx.ts(41), "event": "Undocked", "StationName": "Demo Station"})
+    assert st.station_info() is None
+    addr = fx.SYS_A["addr"]
+    # a station you visited before: services from that visit, no pad number, largest pad
+    st.status({"Flags": 1, "Destination": {"System": addr, "Body": 9, "Name": "Demo Station"}})
+    si = st.station_info()
+    assert si["target"] and si["source"] == "visit" and si["known"]
+    assert si["pad"] is None and si["max_pad"] == "L" and si["has"]["uc"] and si["has"]["vg"]
+    assert st.wants_online() is None
+    # a body or a station in another system is not a station target
+    body = next(iter(st.bodies.values())).name
+    st.status({"Flags": 1, "Destination": {"System": addr, "Body": 1, "Name": body}})
+    assert st.station_info() is None
+    st.status({"Flags": 1, "Destination": {"System": 42, "Body": 0, "Name": "Far Away Port"}})
+    assert st.station_info() is None and st.wants_online() is None
+    # an unknown station: only its FSS signal until EDSM answers
+    st.journal({"timestamp": fx.ts(42), "event": "FSSSignalDiscovered", "SystemAddress": addr,
+                "SignalName": "Nowhere Hub", "SignalType": "Outpost", "IsStation": True})
+    st.status({"Flags": 1, "Destination": {"System": addr, "Body": 12, "Name": "Nowhere Hub"}})
+    si = st.station_info()
+    assert si["source"] == "signal" and not si["known"] and si["max_pad"] == "M"
+    assert st.wants_online() == (addr, fx.SYS_A["name"])
+    st.set_online_stations(addr, fx.edsm_stations())
+    si = st.station_info()
+    assert si["source"] == "edsm" and si["known"] and si["type"] == "Outpost" and si["max_pad"] == "M"
+    assert si["has"]["uc"] and not si["has"]["vg"] and si["has"]["refuel"] and si["has"]["rearm"]
+    assert si["faction"] == "Demo Free Traders" and si["dist_ls"] == 880
+    assert st.wants_online() is None
+    # no target, no row
+    st.status({"Flags": 1})
+    assert st.station_info() is None
+
+
 def test_route_boost_stars():
     st = build()
     st.route = fx.navroute()

@@ -164,3 +164,15 @@ def extra_bio():
         {"timestamp": ts(9, 31), "event": "FSSBodySignals", "BodyName": s["name"] + " 5", "BodyID": 5,
          "SystemAddress": s["addr"], "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]},
     ]
+
+
+def edsm_stations():
+    """A made-up answer in the shape of EDSM's api-system-v1/stations."""
+    return {"id": 1, "name": SYS_A["name"], "stations": [
+        {"id": 7, "marketId": 999000222, "name": "Nowhere Hub", "type": "Outpost", "distanceToArrival": 880,
+         "allegiance": "Independent", "government": "Democracy", "economy": "Extraction",
+         "haveMarket": True, "haveShipyard": False, "haveOutfitting": True,
+         "otherServices": ["Restock", "Refuel", "Repair", "Contacts", "Universal Cartographics", "Missions"],
+         "controllingFaction": {"id": 3, "name": "Demo Free Traders"},
+         "updateTime": {"information": "2026-11-30 12:00:00"}},
+        {"id": 8, "name": "Broken Entry"}, "not a station"]}
