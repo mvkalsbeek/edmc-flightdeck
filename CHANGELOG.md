@@ -6,10 +6,11 @@ First public release.
 
 * HUD-style dashboard bar with one row per topic: main (system, route, fuel), station (while docked), planet and missions.
 * Exploration: unsold data on board, star and scoopability, bodies scanned, first discoveries, system value, bio signals and a list of bio bodies sorted by predicted value.
+* Cargo hold gauge next to fuel (amber from 75 %, red from 90 %).
 * Route: jumps and light years left, fuel needed (fitted on your own jumps), last-chance-to-scoop warning, scoop timer, optional neutron/white dwarf counter.
 * Exobiology: species prediction per body, sample pips, value in progress, sample distance and compass.
 * Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration, first footfall.
-* Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, hull and refuel, cargo hold gauge and cargo value.
+* Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, hull and refuel, cargo value at this market.
 * Missions: next expiry, destinations, mission cargo and passengers, active mission.
 * Compact labels with the full label shown for a few seconds when a value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.

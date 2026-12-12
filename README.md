@@ -30,6 +30,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
+| **Cargo hold** | Gauge of how full your cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Warnings** | `SCOOP · LAST CHANCE` if the next scoopable star on the route is out of range with your current fuel. |
 | **Missions** | Active missions out of 20, and the total reward. |
@@ -46,7 +47,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
 | **Faction** | Controlling faction, allegiance and faction state. The icon shows the allegiance: star = Federation, crown = Empire, linked nodes = Alliance, open ring = Independent, diamond = other. These are FlightDeck's own symbols, not the game's logos. |
 | **Hull / refuel** | Hull integrity and the tonnes of fuel needed to fill the tank (`+11T`). Red `NO REPAIR` if the hull is damaged and the station cannot repair. |
-| **Cargo** | The icon is a gauge of how full your cargo hold is: amber from 75 %, red from 90 %. Shows used/capacity (`23/32T`), the value of your non-mission cargo at this market and tonnes without demand (`✖`). Prices appear after you open the commodity market. |
+| **Cargo value** | Value of your non-mission cargo at this market, tonnes sellable, and tonnes without demand (`✖`). Appears after you open the commodity market. |
 
 ### Planet row (green, near or on a planet)
 ![Planet row](docs/screenshots/row-planet.png)

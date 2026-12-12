@@ -72,7 +72,7 @@ LONG_LABELS = {
     "unsold": "UNSOLD DATA", "star": "STAR", "bodies": "BODIES SCANNED", "firstdisc": "FIRST DISCOVERIES",
     "bio": "BIO SIGNALS", "est_best": "BEST BIO BODY", "value": "SYSTEM VALUE", "route": "JUMPS LEFT",
     "boost": "BOOST STARS", "fuel": "FUEL", "missions": "MISSIONS", "m_dest": "DESTINATIONS",
-    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "s_ship": "HULL", "s_cargo": "CARGO VALUE",
+    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "s_ship": "HULL", "s_cargo": "CARGO VALUE", "cargo": "CARGO",
     "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY", "p_footfall": "FIRST FOOTFALL",
     "p_exobio": "EXOBIOLOGY",
 }
@@ -143,6 +143,7 @@ TILES = [  # (key, label in settings, row)
     ("est_best", "Best bio estimate", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
+    ("cargo", "Cargo hold", "Main bar"),
     ("scoop_timer", "Scoop timer", "Main bar"),
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
@@ -775,6 +776,16 @@ class Plugin:
                 cv.create_text(x + ic // 2, cy, text="CR", font=f_cr, fill=col)
             return f
 
+        def i_tag(col):
+            # price tag: market value
+            def f(x):
+                h = ic - 4
+                x1, y1 = x + 2, cy - h // 2
+                cv.create_polygon(x1, y1 + h // 2, x1 + h // 2, y1, x1 + h, y1, x1 + h, y1 + h // 2,
+                                  x1 + h // 2, y1 + h, outline=col, fill="", width=2)
+                cv.create_oval(x1 + h - 7, y1 + 3, x1 + h - 3, y1 + 7, fill=col, outline="")
+            return f
+
         def i_hold(frac, col):
             # cargo hold: a vertical bar of stacked blocks, filled from the bottom
             P_ = pal
@@ -877,6 +888,15 @@ class Plugin:
                 cv.create_polygon(*pts, fill=col, outline="")
             return f
 
+        def hold_tile():
+            hold = hd.get("hold")
+            if not hold or not hold[0]:
+                return
+            used, cap = hold
+            frac = used / cap
+            hcol = pal["warn"] if frac >= 0.9 else (CARGO_AMBER if frac >= 0.75 else pal["accent"])
+            tile("cargo", i_hold(frac, hcol), f"{used:.0f}T", f"/{cap}", bc=hcol if frac >= 0.75 else None)
+
         # ---- unsold on board ----
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0)
@@ -964,6 +984,7 @@ class Plugin:
                     small = f"−{ri['need_total']:.0f}T " + ("✔" if ok else f"✖ {ri.get('reach', 0)}J")
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
+            hold_tile()
             sco = hd.get("scoop")
             if sco:
                 eta = sco.get("eta")
@@ -984,6 +1005,8 @@ class Plugin:
             elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
                     and ri["need_to_next_scoop"] > fuel:
                 tile("alerts", i_alert(pal["warn"]), "FUEL", "NO SCOOP IN RANGE", bc=pal["warn"], sc=pal["warn"])
+        if not ri:
+            hold_tile()
         if not ri and hd.get("scoop"):
             sco = hd["scoop"]
             tank = sco.get("tank")
@@ -1114,20 +1137,12 @@ class Plugin:
                 tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
                      sc=pal["warn"] if warn else None)
             cg = si.get("cargo")
-            hold = si.get("hold")
-            if cg or hold:
-                used, cap = hold if hold else (cg["count"], 0)
-                frac = used / cap if cap else 0
-                hcol = pal["warn"] if frac >= 0.9 else (CARGO_AMBER if frac >= 0.75 else pal["accent"])
-                icon = i_hold(frac, hcol)
-                fill_txt = f"{used:.0f}/{cap}T" if cap else f"{used:.0f}T"
-                if cg and cg["priced"] and cg["value"]:
-                    small = fill_txt + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
-                    tile("s_cargo", icon, exo_core.fmt_cr(cg["value"]), small)
-                elif cg and cg["priced"]:
-                    tile("s_cargo", icon, fill_txt, "NO DEMAND", sc=pal["warn"])
+            if cg and cg["priced"]:   # cargo value at this market (hold gauge is in the main bar)
+                if cg["value"]:
+                    small = f"{cg['sellable']}T" + (f" · {cg['no_demand']}T ✖" if cg["no_demand"] else "")
+                    tile("s_cargo", i_tag(pal["accent"]), exo_core.fmt_cr(cg["value"]), small)
                 else:
-                    tile("s_cargo", icon, fill_txt, "", bc=hcol if frac >= 0.75 else None)
+                    tile("s_cargo", i_tag(pal["warn"]), f"{cg['count']}T", "NO DEMAND", sc=pal["warn"])
         pal = base_pal
         # ---- planet ----
         pl = hd.get("planet")

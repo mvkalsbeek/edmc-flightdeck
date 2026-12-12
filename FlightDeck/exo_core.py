@@ -1240,6 +1240,7 @@ def _now_unix():
 def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) -> dict:
     d: dict = {"system": None, "route": None, "planet": None, "scoop": st.scoop_info(),
                "missions": st.mission_info(), "station": st.station_info(),
+               "hold": st.hold(),
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
                           "bio_n": len(st.unsold_bio)}}
     if not st.system:
