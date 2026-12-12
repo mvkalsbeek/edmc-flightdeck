@@ -577,10 +577,19 @@ class Plugin:
             P_ = pal
 
             def f(x):
-                w, h = ic // 2, ic
-                cv.create_rectangle(x, cy - h // 2, x + w, cy + h // 2, outline=P_["line"])
-                fh = (h - 4) * max(0, min(1, frac))
-                cv.create_rectangle(x + 2, cy + h // 2 - 2 - fh, x + w - 2, cy + h // 2 - 2, fill=col, outline="")
+                # fuel pump; the body below the window fills up with the tank level
+                w, h = int(ic * 0.55), ic
+                x1, top, bot = x + 1, cy - h // 2, cy + h // 2
+                win = top + h // 3
+                cv.create_rectangle(x1, top, x1 + w, bot, outline=col, width=2)
+                cv.create_rectangle(x1 + 3, top + 3, x1 + w - 3, win - 2, outline=col)   # display window
+                fh = (bot - win - 3) * max(0, min(1, frac))
+                if fh > 0:
+                    cv.create_rectangle(x1 + 3, bot - 2 - fh, x1 + w - 3, bot - 2, fill=col, outline="")
+                hx = x1 + w
+                cv.create_line(hx, top + 4, hx + 4, top + 4, hx + 6, top + 8, hx + 6, bot - 6, hx + 3, bot - 3,
+                               fill=col, width=2)   # hose
+                cv.create_line(x1 - 1, bot, x1 + w + 1, bot, fill=P_["line"], width=2)
             return f
 
         def i_alert(col):
