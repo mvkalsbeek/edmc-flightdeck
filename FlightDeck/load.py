@@ -63,7 +63,7 @@ DEFAULTS = {
     "show_unsold": True,
     "show_missions": True,
     "show_station": True,
-    "online_stations": False,    # look up a targeted station you never visited on EDSM (not game data)
+    "online_stations": True,     # look up a targeted station you never visited on EDSM (third-party data, marked)
     "only_when_game_focused": True,
     "hide_on_maps": True,
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
@@ -194,7 +194,7 @@ class Plugin:
     # ---------------- online station lookup ----------------
     def maybe_lookup(self):
         """Ask EDSM about the stations in this system when a targeted station is unknown."""
-        if not self.settings.get("online_stations", False):
+        if not self.settings.get("online_stations", True):
             return
         w = self.state.wants_online()
         if not w or not w[1]:
@@ -1184,6 +1184,8 @@ class Plugin:
                 bits.append(f"{exo_core.fmt_cr(si['dist_ls'])} LS")
             if si["target"] and not si["known"]:
                 bits.append("?")   # services unknown: never visited and no online data
+            elif si["source"] == "edsm":
+                bits.append("EDSM")   # third-party data is always marked
             tile("s_name", i_station(pal["accent"], si["target"]), name, " · ".join(bits), bf=f_bigtext)
             h = si["has"]
             # what you carry but cannot sell here
@@ -1578,7 +1580,7 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_unsold": tk.BooleanVar(value=s.get("show_unsold", True)),
         "show_missions": tk.BooleanVar(value=s.get("show_missions", True)),
         "show_station": tk.BooleanVar(value=s.get("show_station", True)),
-        "online_stations": tk.BooleanVar(value=s.get("online_stations", False)),
+        "online_stations": tk.BooleanVar(value=s.get("online_stations", True)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
         "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
@@ -1608,7 +1610,7 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("hide_on_maps", "Hide on galaxy/system map"),
                       ("show_missions", "Show mission row (only with active missions)"),
                       ("show_station", "Show station row (while docked or with a station targeted)"),
-                      ("online_stations", "Look up targeted stations you never visited on EDSM"),
+                      ("online_stations", "Use EDSM (third-party data) for targeted stations you never visited"),
                       ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
         r += 1
