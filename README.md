@@ -26,11 +26,12 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Bio** | Biological signals in the system and how many bodies they are on. |
 | **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Est. best** | The bio body most likely to pay off, with a predicted value range. |
-| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (ELW/WW/AW/terraformables). |
+| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system (all mapped) is shown instead, marked `EDSM 14.2M`. |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
 | **Cargo hold** | Gauge of how full your cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
+| **Hull** | Hull integrity: amber below 80 %, red below 50 %. While docked, red `NO REPAIR` / `NO FUEL` when you need it and this station cannot do it. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Warnings** | `SCOOP · LAST CHANCE` if the next scoopable star on the route is out of range with your current fuel. |
 | **Missions** | Active missions out of 20, and the total reward. |
@@ -50,7 +51,7 @@ Where the targeted station's data comes from:
    Fleet carriers are matched on their callsign, so a carrier you docked at before is recognised in any system.
 3. **Only the name.** Offline and never visited: the row shows the name and `?`, without services.
 
-Hull/refuel and cargo value only appear when the station's services are known, and cargo value only while docked.
+Cargo value only appears while docked.
 
 | Tile | What it shows |
 |---|---|
@@ -58,7 +59,6 @@ Hull/refuel and cargo value only appear when the station's services are known, a
 | **Sell here** | How much of your unsold data you can sell at this station, Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
 | **Faction** | Controlling faction, allegiance and faction state. The icon shows the allegiance: star = Federation, crown = Empire, linked nodes = Alliance, open ring = Independent, square = other. These are FlightDeck's own symbols, not the game's logos. |
-| **Hull / refuel** | Hull integrity and the tonnes of fuel needed to fill the tank (`+11T`). Red `NO REPAIR` if the hull is damaged and the station cannot repair. |
 | **Cargo value** | Value of your non-mission cargo at this market, tonnes sellable, and tonnes without demand (`✖`). Appears after you open the commodity market. |
 
 ### Planet row (green, near or on a planet)
@@ -108,7 +108,11 @@ Open **EDMC → Settings → FlightDeck**:
 * Every tile can be switched on or off.
 * **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
 * **Full labels on change**: when a value changes, its tile shows the full label (e.g. `BODIES SCANNED`) for 4 seconds, then returns to the compact view.
-* **Use EDSM for targeted stations**: on by default. The only third-party data in FlightDeck, always marked `EDSM` in the row. Sends only the system name to EDSM, and only when you target a station you never docked at.
+* **Use EDSM** (third-party data, each on by default and always marked `EDSM` in the bar):
+  * for **targeted stations** you never docked at;
+  * for the **estimated system value**, asked once per system after a jump.
+
+  Only the system name is sent. Switch both off to use game data only.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
 * Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.

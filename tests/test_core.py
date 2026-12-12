@@ -213,6 +213,25 @@ def test_footfall_state():
     assert c.hud_data(st)["planet"]["footfall"] is False
 
 
+def test_ship_info_and_edsm_value():
+    st = build(fx.scenario_exploration() + fx.docked())
+    st.status({"Flags": 1, "Fuel": {"FuelMain": 21.0}})
+    sh = c.hud_data(st)["ship"]
+    assert sh["docked"] and sh["repair"] and sh["refuel"] and abs(sh["hull"] - 0.87) < 1e-9
+    assert round(sh["fuel_missing"]) == 11
+    st.journal({"timestamp": fx.ts(41), "event": "Undocked", "StationName": "Demo Station"})
+    sh = c.hud_data(st)["ship"]
+    assert not sh["docked"] and sh["fuel_missing"] is None and abs(sh["hull"] - 0.87) < 1e-9
+    # EDSM estimated value: asked once per system, shown with the system
+    assert st.wants_value() == (fx.SYS_A["addr"], fx.SYS_A["name"])
+    answer = {"name": fx.SYS_A["name"], "estimatedValue": 900000, "estimatedValueMapped": 3200000,
+              "valuableBodies": []}
+    st.set_edsm_value(fx.SYS_A["addr"], answer)
+    assert st.wants_value() is None
+    assert c.hud_data(st)["system"]["edsm_value"] == 3200000
+    assert c.edsm_value([]) is None and c.edsm_value({"estimatedValue": 0}) is None
+
+
 def test_route_boost_stars():
     st = build()
     st.route = fx.navroute()

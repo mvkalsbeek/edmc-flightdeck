@@ -1,6 +1,6 @@
 # AGENTS.md — instructions for AI coding agents
 
-This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard over the game: one bar per topic (system/route, station, planet, missions). New topics should become a new row, not extra tiles in the main bar. Read this file before you change anything.
+This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard over the game: one bar per topic (system/route, station, planet, missions). New topics should become a new row, not extra tiles in the main bar. Everything about your own ship (fuel, cargo hold, hull) lives in the main bar (Melvin's wish: one clear purpose per row). Read this file before you change anything.
 
 ## Layout
 ```
@@ -58,7 +58,7 @@ docs/screenshots/          README images (generated, synthetic data only)
   2. a `tile("<key>", ...)` call,
   3. a default in `TILE_DEFAULTS` if it should start disabled.
 * **Data sources (Melvin's rule):** use game data (journal, Status.json, NavRoute/Market/Cargo json) or 100% reliable sources. Third-party data (EDSM, Spansh, Inara) only behind its own explicit setting, and always marked as such in the bar.
-* Network: the only online call is the optional EDSM station lookup (`Plugin.maybe_lookup`), in a worker thread that never touches Tk; `tick()` hands the answer to `ExoState.set_online_stations`. Ask once per system, fail quietly, and keep it switchable in Settings. Never send commander data.
+* Network: the only online call is the optional EDSM lookups (`Plugin.maybe_lookup`: stations, estimated system value), in a worker thread that never touches Tk; `tick()` hands the answer to `ExoState.set_online_stations`. Ask once per system, fail quietly, and keep it switchable in Settings. Never send commander data.
 * Keep `exo_core.py` free of Tk and EDMC imports, so that it stays testable on any OS.
 * Python ≥ 3.11. EDMC 6 bundles Python 3.13. Use the standard library only, because EDMC plugins cannot pip-install.
 * New code comments in English. Older comments are partly in Dutch.

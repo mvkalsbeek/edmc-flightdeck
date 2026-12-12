@@ -63,6 +63,7 @@ DEFAULTS = {
     "show_unsold": True,
     "show_missions": True,
     "show_station": True,
+    "edsm_value": True,          # EDSM's estimated system value under the value tile (third-party, marked)
     "online_stations": True,     # look up a targeted station you never visited on EDSM (third-party data, marked)
     "only_when_game_focused": True,
     "hide_on_maps": True,
@@ -73,6 +74,7 @@ LABEL_SECONDS = 4
 ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row above
 ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
+EDSM_VALUE = "https://www.edsm.net/api-system-v1/estimated-value"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
 COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
 # full labels, shown briefly when a tile's value changes
@@ -80,7 +82,7 @@ LONG_LABELS = {
     "unsold": "UNSOLD DATA", "star": "STAR", "bodies": "BODIES SCANNED", "firstdisc": "FIRST DISCOVERIES",
     "bio": "BIO SIGNALS", "est_best": "BEST BIO BODY", "value": "SYSTEM VALUE", "route": "JUMPS LEFT",
     "boost": "BOOST STARS", "fuel": "FUEL", "missions": "MISSIONS", "m_dest": "DESTINATIONS",
-    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "s_ship": "HULL", "s_cargo": "CARGO VALUE", "cargo": "CARGO",
+    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "hull": "HULL", "s_cargo": "CARGO VALUE", "cargo": "CARGO",
     "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY",
     "p_exobio": "EXOBIOLOGY",
 }
@@ -156,14 +158,14 @@ TILES = [  # (key, label in settings, row)
     ("est_best", "Best bio estimate", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
-    ("cargo", "Cargo hold", "Main bar"),
+    ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
     ("scoop_timer", "Scoop timer", "Main bar"),
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
     ("s_name", "Station, pad, distance", "Station"), ("s_sell", "Sell data here (UC/Vista)", "Station"),
     ("s_services", "Services", "Station"), ("s_faction", "Faction/allegiance", "Station"),
-    ("s_ship", "Hull/refuel", "Station"), ("s_cargo", "Cargo value here", "Station"),
+    ("s_cargo", "Cargo value here", "Station"),
     ("p_gravity", "Gravity", "Planet"), ("p_temp", "Temperature/atmosphere", "Planet"),
     ("p_day", "Day length/orbit", "Planet"), ("p_localtime", "Local time (after calibration)", "Planet"),
     ("p_materials", "Rare materials", "Planet"),
@@ -202,31 +204,36 @@ class Plugin:
 
     # ---------------- online station lookup ----------------
     def maybe_lookup(self):
-        """Ask EDSM about the stations in this system when a targeted station is unknown."""
-        if not self.settings.get("online_stations", True):
-            return
-        w = self.state.wants_online()
-        if not w or not w[1]:
-            return
-        addr, name = w
-        now = time.monotonic()
-        if now - self._lookups.get(addr, -1e9) < LOOKUP_RETRY:
-            return
-        self._lookups[addr] = now
-        threading.Thread(target=self._fetch_stations, args=(addr, name), daemon=True).start()
+        """Ask EDSM what the game cannot tell (each behind its own setting, results marked EDSM):
+        the stations in this system when a targeted station is unknown, and the system's estimated value."""
+        if self.settings.get("online_stations", True):
+            w = self.state.wants_online()
+            if w and w[1]:
+                self._lookup("stations", EDSM_STATIONS, *w)
+        if self.settings.get("edsm_value", True):
+            w = self.state.wants_value()
+            if w and w[1]:
+                self._lookup("value", EDSM_VALUE, *w)
 
-    def _fetch_stations(self, addr, name):
+    def _lookup(self, kind, url, addr, name):
+        now = time.monotonic()
+        if now - self._lookups.get((kind, addr), -1e9) < LOOKUP_RETRY:
+            return
+        self._lookups[(kind, addr)] = now
+        threading.Thread(target=self._fetch, args=(kind, url, addr, name), daemon=True).start()
+
+    def _fetch(self, kind, url, addr, name):
         # runs in a worker thread: no Tk calls here, the result is picked up by tick()
         try:
             import requests
-            r = requests.get(EDSM_STATIONS, params={"systemName": name}, timeout=15,
+            r = requests.get(url, params={"systemName": name}, timeout=15,
                              headers={"User-Agent": f"EDMC-{PLUGIN_NAME}/{VERSION}"})
             r.raise_for_status()
             data = r.json()
         except Exception as e:   # offline, EDSM down, bad answer: just show what we know
-            logger.info(f"EDSM station lookup for {name} failed: {e}")
+            logger.info(f"EDSM {kind} lookup for {name} failed: {e}")
             return
-        self._online_results.append((addr, data))
+        self._online_results.append((kind, addr, data))
 
     # ---------------- settings ----------------
     def settings_path(self):
@@ -965,6 +972,23 @@ class Plugin:
                 fillpoly(needle, col)
             return soft(("arrow", q, col, P_["faint"]), body)
 
+        def hull_tile():
+            # ship condition next to fuel and cargo; repair/refuel warnings only while docked
+            sh = hd.get("ship") or {}
+            hull = sh.get("hull")
+            if hull is None:
+                return
+            parts, col = [], None
+            if hull < 0.995:
+                col = pal["warn"] if hull < 0.5 else (CARGO_AMBER if hull < 0.8 else None)
+            if sh.get("docked"):
+                if hull < 0.995 and not sh.get("repair"):
+                    parts.append("NO REPAIR")
+                if (sh.get("fuel_missing") or 0) >= 0.5 and not sh.get("refuel"):
+                    parts.append("NO FUEL")
+            tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", " · ".join(parts),
+                 bc=col, sc=pal["warn"] if parts else None)
+
         def hold_tile():
             hold = hd.get("hold")
             if not hold or not hold[0]:
@@ -1062,7 +1086,10 @@ class Plugin:
                 tile("est_best", i_leaf_q(BIO), "≈" + rng, bb["name"].upper()[:8],
                      bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
             small = ""
-            if sy["value_full"] > sy["value"]:
+            ev_ = sy.get("edsm_value")
+            if ev_ and ev_ > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies: marked
+                small = "EDSM " + exo_core.fmt_cr(ev_)
+            elif sy["value_full"] > sy["value"]:
                 small = "→" + exo_core.fmt_cr(sy["value_full"])
             if sy["special"]:
                 small += " " + " ".join(sorted(set(sy["special"])))
@@ -1094,6 +1121,7 @@ class Plugin:
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
             hold_tile()
+            hull_tile()
             sco = hd.get("scoop")
             if sco:
                 eta = sco.get("eta")
@@ -1116,6 +1144,7 @@ class Plugin:
                 tile("alerts", i_alert(pal["warn"]), "FUEL", "NO SCOOP IN RANGE", bc=pal["warn"], sc=pal["warn"])
         if not ri:
             hold_tile()
+            hull_tile()
         if not ri and hd.get("scoop"):
             sco = hd["scoop"]
             tank = sco.get("tank")
@@ -1238,22 +1267,6 @@ class Plugin:
                 fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
                 fb = [x.upper()[:12] for x in (si["allegiance"], si["faction_state"]) if x]
                 tile("s_faction", i_allegiance(si["allegiance"], pal["accent"]), fac, " · ".join(fb), bf=f_bigtext)
-            hull, fm = si["hull"], si["fuel_missing"]
-            if (hull is not None or fm is not None) and si["known"]:
-                parts = []
-                warn = False
-                if fm is not None:
-                    if fm >= 0.5:
-                        parts.append(f"+{fm:.0f}T")
-                    warn = warn or (fm >= 0.5 and not h["refuel"])
-                big = f"{hull * 100:.0f}%" if hull is not None else "—"
-                hcol = None
-                if hull is not None and hull < 0.995:
-                    hcol = pal["warn"] if (hull < 0.5 or not h["repair"]) else pal["title"]
-                    if not h["repair"]:
-                        parts.append("NO REPAIR")
-                tile("s_ship", i_wrench(hcol or pal["accent"]), big, " · ".join(parts), bc=hcol,
-                     sc=pal["warn"] if warn else None)
             cg = si.get("cargo")
             if cg and cg["priced"] and not si["target"]:   # cargo value at this market (hold gauge is in the main bar)
                 if cg["value"]:
@@ -1549,8 +1562,11 @@ class Plugin:
                 if self.state.scooping:
                     self.dirty = True
                 while self._online_results:
-                    addr, data = self._online_results.pop(0)
-                    self.state.set_online_stations(addr, data)
+                    kind, addr, data = self._online_results.pop(0)
+                    if kind == "stations":
+                        self.state.set_online_stations(addr, data)
+                    else:
+                        self.state.set_edsm_value(addr, data)
                     self.dirty = True
                 if self.label_until and time.monotonic() >= self.label_until:
                     self.label_until = 0.0
@@ -1632,6 +1648,8 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
             if P.root is not None:
                 P.root.after(1500, P.reload_route)  # once more, in case the file is written slightly later
             P.dirty = True
+        if entry.get("event") in ("FSDJump", "Location", "CarrierJump"):
+            P.maybe_lookup()
         if entry.get("event") == "Market":
             P.reload_market()   # prices are in Market.json, not in the event
         if entry.get("event") in ("Docked", "Undocked", "DockingGranted", "Cargo", "HullDamage",
@@ -1668,6 +1686,7 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_missions": tk.BooleanVar(value=s.get("show_missions", True)),
         "show_station": tk.BooleanVar(value=s.get("show_station", True)),
         "online_stations": tk.BooleanVar(value=s.get("online_stations", True)),
+        "edsm_value": tk.BooleanVar(value=s.get("edsm_value", True)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
         "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
@@ -1698,6 +1717,7 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("show_missions", "Show mission row (only with active missions)"),
                       ("show_station", "Show station row (while docked or with a station targeted)"),
                       ("online_stations", "Use EDSM (third-party data) for targeted stations you never visited"),
+                      ("edsm_value", "Use EDSM (third-party data) for the estimated system value"),
                       ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
         r += 1

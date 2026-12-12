@@ -219,6 +219,17 @@ def max_pad(st: dict) -> str | None:
     return "L"
 
 
+def edsm_value(data) -> int | None:
+    """EDSM's estimated system value if all bodies are mapped (falls back to the unmapped value)."""
+    if not isinstance(data, dict):
+        return None
+    for k in ("estimatedValueMapped", "estimatedValue"):
+        v = data.get(k)
+        if isinstance(v, (int, float)) and v > 0:
+            return int(v)
+    return None
+
+
 def edsm_stations(data) -> dict:
     """Turn an EDSM api-system-v1/stations answer into {name lower: station dict}.
 
@@ -457,6 +468,7 @@ class ExoState:
         self.destination: dict | None = None
         self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
         self.online_stations: dict[int, dict] = {}   # system address -> {name lower: station dict}
+        self.edsm_values: dict[int, int | None] = {}   # system address -> EDSM estimated value (mapped)
         self.signal_stations: dict[str, str] = {}    # name lower -> StationType, from FSS signals here
         self.last_pad: tuple | None = None   # (MarketID, pad number) from DockingGranted
         self.hull: float | None = None       # 0..1
@@ -745,6 +757,16 @@ class ExoState:
         self.destination = dest if isinstance(dest, dict) and dest.get("Name") else None
         return True
 
+    def set_edsm_value(self, address, data):
+        """Store EDSM's estimated value of a system (api-system-v1/estimated-value)."""
+        self.edsm_values[address] = edsm_value(data)
+
+    def wants_value(self) -> tuple | None:
+        """(address, system name) when EDSM's estimated value of this system was not asked yet."""
+        if self.address is None or not self.system or self.address in self.edsm_values:
+            return None
+        return (self.address, self.system)
+
     def set_online_stations(self, address, data):
         """Store an EDSM stations answer for a system (see edsm_stations)."""
         self.online_stations[address] = edsm_stations(data)
@@ -863,6 +885,17 @@ class ExoState:
             items[k] = {"sell": int(it.get("SellPrice") or 0), "demand": int(it.get("Demand") or 0),
                         "demand_bracket": int(it.get("DemandBracket") or 0)}
         self.market = {"market_id": data.get("MarketID"), "items": items}
+
+    def ship_info(self) -> dict:
+        """Hull, and while docked whether this station can repair and refuel."""
+        d = {"hull": self.hull, "docked": self.station is not None, "repair": False, "refuel": False,
+             "fuel_missing": None}
+        if self.station:
+            sv = self.station["services"] or set()
+            d["repair"], d["refuel"] = "repair" in sv, "refuel" in sv
+            if self.tank and self.fuel_main is not None:
+                d["fuel_missing"] = max(0.0, self.tank - self.fuel_main)
+        return d
 
     def hold(self) -> tuple | None:
         """(used t, capacity t) of the cargo hold, or None without a cargo rack."""
@@ -1408,7 +1441,7 @@ def _now_unix():
 def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) -> dict:
     d: dict = {"system": None, "route": None, "planet": None, "scoop": st.scoop_info(),
                "missions": st.mission_info(), "station": st.station_info(),
-               "hold": st.hold(),
+               "hold": st.hold(), "ship": st.ship_info(),
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
                           "bio_n": len(st.unsold_bio)}}
     if not st.system:
@@ -1443,6 +1476,7 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "new": sum(1 for b in bodies if not b.was_discovered),
             "bio_signals": sum(b.bio_count for b in bio_bodies), "bio_bodies": len(bio_bodies),
             "value": value_now + exo, "value_full": value_full + exo, "special": special,
+            "edsm_value": st.edsm_values.get(st.address),
             "best_bio": None,
         }
         best = None
