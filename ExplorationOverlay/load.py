@@ -1010,7 +1010,7 @@ class Plugin:
             rp = row_pals[ri_]
             rw = row_w[ri_]
             x0 = (W - rw) // 2
-            y0 = ri_ * (H + 4)
+            y0 = ri_ * H  # rows touch: no vertical gap
             ycy = y0 + cy_base
             # background: trapezoid with slanted lower corners (HUD style)
             cv.create_polygon(x0, y0, x0 + rw, y0, x0 + rw - sl, y0 + H, x0 + sl, y0 + H, fill=rp["bg"], outline="")
@@ -1037,7 +1037,7 @@ class Plugin:
                 if i < len(r) - 1:
                     cv.create_line(x + g / 2, y0 + 9, x + g / 2, y0 + H - 9, fill=rp["faint"])
                 x += g
-        H = len(rows) * (H + 4) - 4
+        H = len(rows) * H
         cv.configure(width=W, height=H)
         if self.panel_label is not None:
             lines = self.state.lines(True, True, True)
