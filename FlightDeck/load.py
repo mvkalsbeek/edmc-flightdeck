@@ -943,20 +943,26 @@ class Plugin:
                 tile("s_sell", i_upload(pal["warn"]), "NO SALE", f"{uc} · {vg}", bc=pal["warn"])
             else:
                 tile("s_sell", i_upload(pal["accent"]), "—", f"{uc} · {vg}")
-            svc = [("UC", h["uc"]), ("VISTA", h["vg"]), ("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"]), ("SHIP", h["shipyard"]),
-                   ("OUTF", h["outfitting"]), ("MAT", h["mattrader"]), ("TECH", h["techbroker"]),
-                   ("IF", h["factors"]), ("BM", h["blackmarket"])]
-            cw_s = sum(f_code.measure(t) + 10 for t, _ in svc) + 4
+            svc_rows = [
+                [("UC", h["uc"]), ("VISTA", h["vg"]), ("FUEL", h["refuel"]), ("REP", h["repair"]), ("ARM", h["rearm"])],
+                [("SHIP", h["shipyard"]), ("OUTF", h["outfitting"]), ("MAT", h["mattrader"]),
+                 ("TECH", h["techbroker"]), ("IF", h["factors"]), ("BM", h["blackmarket"])],
+            ]
+            cw_s = max(sum(f_code.measure(t) + 9 for t, _ in r) for r in svc_rows) - 3
+            ph = f_code.metrics("linespace") + 1   # pip height
             P_ = pal
 
-            def draw_services(x, svc=svc, P_=P_):
-                xx = x
-                for t, on in svc:
-                    w = f_code.measure(t) + 6
-                    col = P_["title"] if on else P_["faint"]
-                    cv.create_rectangle(xx, cy - 9, xx + w, cy + 9, outline=P_["accent"] if on else P_["faint"])
-                    cv.create_text(xx + w // 2, cy, text=t, font=f_code, fill=col)
-                    xx += w + 4
+            def draw_services(x, svc_rows=svc_rows, P_=P_, ph=ph):
+                # two rows of service pips, stacked around the row centre
+                for ri, rowp in enumerate(svc_rows):
+                    y1 = cy - ph - 1 if ri == 0 else cy + 2
+                    xx = x
+                    for t, on in rowp:
+                        w = f_code.measure(t) + 6
+                        cv.create_rectangle(xx, y1, xx + w, y1 + ph, outline=P_["accent"] if on else P_["faint"])
+                        cv.create_text(xx + w // 2, y1 + ph // 2 + 1, text=t, font=f_code,
+                                       fill=P_["title"] if on else P_["faint"])
+                        xx += w + 3
             tile("s_services", None, None, None, custom=draw_services, cw=cw_s)
             if si["faction"]:
                 fac = si["faction"] if len(si["faction"]) <= 22 else si["faction"][:21] + "…"
