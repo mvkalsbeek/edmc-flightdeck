@@ -10,7 +10,7 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 ## Features
 
-Each topic gets its own row. Rows only appear when they are relevant, and every tile can be switched off. The bar is designed to be read like the game's own HUD: icons, numbers and colour first, with short labels only where an icon is not enough. Icons and the slanted row edges are drawn anti-aliased, so they stay smooth at any size.
+Each topic gets its own row. Rows only appear when they are relevant: they slide out from behind the row above and fold back behind it when they are no longer needed. Every tile can be switched off. The bar is designed to be read like the game's own HUD: icons, numbers and colour first, with short labels only where an icon is not enough. Icons and the slanted row edges are drawn anti-aliased, so they stay smooth at any size.
 
 Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, estimate · `CAL?` local time not calibrated yet.
 

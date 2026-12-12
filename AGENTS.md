@@ -41,7 +41,8 @@ docs/screenshots/          README images (generated, synthetic data only)
   * One colour per icon: the tile's state colour (accent, good, amber, warn). Empty or inactive structure uses the row's `faint`/`line`.
   * Straight lines and 45/60 degree angles, square ends, no rounded corners; no text inside icons except `CR`, `!` and `?`.
   * Anti-aliased: icons go through `soft(key, body)`, which records the draw calls, renders them once with `softraster` into a cached `PhotoImage` and reuses it. Put every parameter that changes the picture (colour, quantised fill level, angle) in `key`. Text in icons (`glyph`) stays a canvas text item. The slanted row ends are AA images too (`_slant_image`). The caches are cleared in `build_overlay`, because a `PhotoImage` belongs to one Tk interpreter.
-  * Keep canvas sizes whole pixels (`int(math.ceil(...))`): `place_bar` centres the window from them.
+  * Row animation: rows never pop in or out. `_animate_rows` keeps a row that disappears (its tiles plus that render's `set_cy`) and slides it up behind the row above; new rows slide down. First the slide, then the rows above change width (`slide`/`wfac`). Draw rows bottom-up so each row covers the one behind it. Animation frames come from `_schedule_anim` (16 ms), progress is time-based (`ROW_ANIM_S`).
+* Keep canvas sizes whole pixels (`int(math.ceil(...))`): `place_bar` centres the window from them.
   * Check new icons on the contact sheet `docs/screenshots/icons.png` (made by `tools/render_demo.py`).
 * **Every tile has its own icon.** Icons are drawn with the helpers in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
 * Colours per row:

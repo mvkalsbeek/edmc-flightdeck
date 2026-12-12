@@ -70,6 +70,8 @@ DEFAULTS = {
     "labels_on_change": True,    # show the full label for a few seconds when a value changes
 }
 LABEL_SECONDS = 4
+ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row above
+ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
 COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
@@ -97,6 +99,11 @@ def _mix(c1: str, c2: str, t: float) -> str:
     a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
     b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
+def _ease(t: float) -> float:
+    """Smooth start and stop (ease in-out) for animations."""
+    return t * t * (3 - 2 * t)
 
 
 def palette(accent: str, bg: str = PANEL_BG) -> dict:
@@ -188,6 +195,8 @@ class Plugin:
         self.label_until = 0.0                   # re-render when the last highlight ends
         self.cur_alpha = None
         self.labels_primed = False
+        self._rows_anim: dict = {}     # row kind -> {"dir": +1/-1, "t0", "p0", "row", "pal", "set_cy"}
+        self._anim_after = None
         self._lookups: dict = {}          # system address -> time of the last EDSM request
         self._online_results: list = []   # (address, answer) handed over from the lookup thread
 
@@ -525,6 +534,11 @@ class Plugin:
         H = f_big.metrics("linespace") + f_small.metrics("linespace") + 14
         cy = H // 2 + 1
         cy_base = cy
+
+        def set_cy(v):
+            # tiles kept from an earlier render are redrawn with that render's set_cy
+            nonlocal cy
+            cy = v
         cv = self.canvas
         cv.delete("all")
         tiles = []   # (draw_icon(x) -> None, big, small, big_color, small_color, extra_w, custom)
@@ -1363,6 +1377,8 @@ class Plugin:
         rows = [rows[k] for k in order]
         row_pals = [row_pals[k] for k in order]
         row_kinds = [row_kinds[k] for k in order]
+        row_cy = [set_cy] * len(rows)
+        rows, row_pals, row_kinds, row_cy, prog = self._animate_rows(rows, row_pals, row_kinds, row_cy)
         self.row_boxes = []   # (kind, x, y, w, h) per drawn row, for screenshots/tests
 
         def tw(t):
@@ -1375,22 +1391,40 @@ class Plugin:
         gaps = [gap] * len(rows)
         sl = 12
         margin = int(self.settings.get("bar_margin", 10))
+        # sliding rows: first slide (vertical), then the rows above change width
+        slide = [_ease(min(1.0, max(0.0, (pp - 0.35) / 0.65))) for pp in prog]
+        wfac = [_ease(min(1.0, pp / 0.35)) for pp in prog]
         # bottom-up: each row fits well inside the slanted lower edge of the row above
         for k in range(len(rows) - 2, -1, -1):
-            target = max(row_w[k + 1:]) + 2 * (sl + margin)
+            target = max((row_w[j] + 2 * (sl + margin)) * wfac[j] for j in range(k + 1, len(rows)))
             if target > row_w[k]:
                 if len(rows[k]) > 1:
                     gaps[k] = gap + (target - row_w[k]) / (len(rows[k]) - 1)
                 row_w[k] = target
-        W = int(math.ceil(max(row_w)))   # whole pixels: Tk returns the width as text later
+        # whole pixels: Tk returns the width as text later. Rows still fully hidden do not count.
+        W = int(math.ceil(max(w for w, sd in zip(row_w, slide) if sd > 0)))
         sl = 12
-        for ri_, r in enumerate(rows):
+        # rows touch (no vertical gap); a sliding row hangs partly behind the row above it
+        tops, y = [], 0.0
+        for ri_ in range(len(rows)):
+            vis = H * slide[ri_]
+            tops.append(int(round(y + vis - H)))
+            y += vis
+        total_h = int(math.ceil(y))
+        last_full = max([k for k in range(len(rows)) if slide[k] > 0] or [0])
+        # draw bottom row first, so every row covers the one sliding out from behind it
+        for ri_ in range(len(rows) - 1, -1, -1):
+            r = rows[ri_]
+            if slide[ri_] <= 0:
+                continue
             rp = row_pals[ri_]
             rw = row_w[ri_]
             x0 = (W - rw) // 2
-            y0 = ri_ * H  # rows touch: no vertical gap
+            y0 = tops[ri_]
             ycy = y0 + cy_base
-            self.row_boxes.append((row_kinds[ri_], x0, y0, rw, H))
+            set_row_cy = row_cy[ri_]
+            if slide[ri_] >= 1:
+                self.row_boxes.append((row_kinds[ri_], x0, y0, rw, H))
             # background: trapezoid with slanted lower corners (HUD style)
             cv.create_polygon(x0, y0, x0 + rw, y0, x0 + rw - sl, y0 + H, x0 + sl, y0 + H, fill=rp["bg"], outline="")
             cv.create_line(x0 + sl, y0 + H - 1, x0 + rw - sl, y0 + H - 1, fill=rp["line"])
@@ -1398,7 +1432,7 @@ class Plugin:
             for side in ("left", "right"):
                 img, ix = self._slant_image(side, x0, rw, sl, H, rp)
                 cv.create_image(ix, y0, image=img, anchor="nw")
-            if ri_ == len(rows) - 1:
+            if ri_ == last_full:
                 cv.create_rectangle(W // 2 - 40, y0 + H - 3, W // 2 + 40, y0 + H - 1, fill=rp["accent"], outline="")
             x = x0 + pad + 12
             for i, t in enumerate(r):
@@ -1406,6 +1440,7 @@ class Plugin:
                 w = tw(t)
                 # draw functions use cy; shift it temporarily per row
                 cy = ycy
+                set_row_cy(ycy)
                 if custom:
                     custom(x)
                 else:
@@ -1421,14 +1456,66 @@ class Plugin:
                 if i < len(r) - 1:
                     cv.create_line(x + g / 2, y0 + 9, x + g / 2, y0 + H - 9, fill=rp["faint"])
                 x += g
-        H = len(rows) * H
-        cv.configure(width=W, height=H)
+        self.row_boxes.reverse()
+        cv.configure(width=W, height=max(1, total_h))
         self.labels_primed = True
         if self.panel_label is not None:
             lines = self.state.lines(True, True, True)
             summary = [r[0] for r in lines if r[1] not in ("head", "bar") and r[0]][:4]
             self.panel_label.configure(text="\n".join(summary))
         self.dirty = False
+
+    def _animate_rows(self, rows, pals, kinds, cys):
+        """Add rows that are sliding away and give every row its progress (0 hidden .. 1 shown)."""
+        now = time.monotonic()
+        A = self._rows_anim
+        first = not self.labels_primed
+        present = set(kinds)
+        for row, pal, kind, scy in zip(rows, pals, kinds, cys):
+            if kind == "main":
+                continue
+            a = A.get(kind)
+            if a is None:
+                a = A[kind] = {"dir": 1, "t0": now - (ROW_ANIM_S if first else 0), "p0": 0.0}
+            elif a["dir"] < 0:   # came back while sliding away
+                a["p0"], a["t0"], a["dir"] = self._row_progress(a, now), now, 1
+            a.update(row=row, pal=pal, set_cy=scy)
+        for kind, a in list(A.items()):
+            if kind in present:
+                continue
+            if a["dir"] > 0:
+                a["p0"], a["t0"], a["dir"] = self._row_progress(a, now), now, -1
+            if self._row_progress(a, now) <= 0:
+                del A[kind]
+                continue
+            rows.append(a["row"])
+            pals.append(a["pal"])
+            kinds.append(kind)
+            cys.append(a["set_cy"])
+        order = sorted(range(len(rows)), key=lambda k: (ROW_RANK.get(kinds[k], 3), k))
+        rows, pals, kinds, cys = ([x[k] for k in order] for x in (rows, pals, kinds, cys))
+        prog = [1.0 if k == "main" else self._row_progress(A[k], now) for k in kinds]
+        if any(0.0 < p < 1.0 for p in prog) or any(k not in present for k in kinds):
+            self._schedule_anim()
+        return rows, pals, kinds, cys, prog
+
+    @staticmethod
+    def _row_progress(a, now):
+        p = a["p0"] + a["dir"] * (now - a["t0"]) / ROW_ANIM_S
+        return min(1.0, max(0.0, p))
+
+    def _schedule_anim(self):
+        if self._anim_after is not None or self.root is None:
+            return
+
+        def frame():
+            self._anim_after = None
+            self.dirty = True
+            try:
+                self.render()
+            except tk.TclError:
+                pass
+        self._anim_after = self.root.after(16, frame)
 
     def _slant_image(self, side, x0, rw, sl, H, rp):
         """Anti-aliased image of one slanted end of a row: background, accent edge, bottom line."""

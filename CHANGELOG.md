@@ -14,6 +14,7 @@ First public release.
 * Station row also for a targeted station in the current system, from your own last visit, or EDSM (own setting, marked in the row).
 * Missions: next expiry, destinations, mission cargo and passengers, active mission.
 * One consistent icon language: 12-unit grid, one stroke weight, outline style.
+* Rows slide out from behind the row above, and fold back behind it, instead of popping in and out.
 * Smooth (anti-aliased) icons and slanted row edges, rendered by a small built-in rasterizer and cached.
 * Compact labels with the full label shown for a few seconds when a value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.
