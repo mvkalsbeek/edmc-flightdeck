@@ -11,6 +11,7 @@ own plugin folder.
 from __future__ import annotations
 
 import json
+import math
 import logging
 import re
 import os
@@ -38,6 +39,7 @@ _here = os.path.dirname(os.path.abspath(__file__))
 if _here not in sys.path:
     sys.path.insert(0, _here)
 import exo_core  # noqa: E402
+import softraster  # noqa: E402
 
 DEFAULTS = {
     "enabled": True,
@@ -277,6 +279,9 @@ class Plugin:
             except tk.TclError:
                 pass
         load_fonts()
+        # cached PhotoImages belong to a Tk interpreter and depend on colours: rebuild them
+        self._icon_cache = {}
+        self._slant_cache = {}
         self.top = tk.Toplevel(self.root)
         self.top.withdraw()
         self.top.overrideredirect(True)
@@ -360,15 +365,15 @@ class Plugin:
 
     def place_bar(self):
         try:
-            w = int(self.canvas.cget("width"))
-            h = int(self.canvas.cget("height"))
+            w = int(round(float(self.canvas.cget("width"))))
+            h = int(round(float(self.canvas.cget("height"))))
             sw = self.top.winfo_screenwidth()
             x = int((sw - w) / 2 + int(self.settings.get("bar_x_offset", 0)))
             # set the size explicitly too: a layered, override-redirect window does not
             # always shrink with its canvas, which left a narrower bar off-centre
             self.top.geometry(f"{w}x{h}+{x}+{int(self.settings.get('bar_y', 0))}")
-        except tk.TclError:
-            pass
+        except (tk.TclError, ValueError) as e:
+            logger.debug(f"placing the bar failed: {e}")
 
     def render_panels(self):
         import tkinter.font as tkfont
@@ -524,34 +529,56 @@ class Plugin:
         # (u = ic / 12), is drawn with ONE stroke weight (SW), outline only. Solid fill is reserved for
         # amounts (levels), small dots (r <= 1.5u), the warning triangle, the compass needle and the
         # star's class colour. One colour per icon; empty/inactive structure uses the row's "faint".
+        # Icons are rendered anti-aliased by softraster.py and cached as images.
         import math as _m
         u = ic / 12.0
         SW = max(2, round(ic / 11))
+        M = SW + 2                     # margin around the icon box inside the image
+        REC = {"ops": [], "texts": [], "top": 0.0}
+        cache = self.__dict__.setdefault("_icon_cache", {})
+        if len(cache) > 400:
+            cache.clear()
+        fonts = {"code": f_code, "cr": None}
 
         def ln(*pts, col):
-            cv.create_line(*pts, fill=col, width=SW, joinstyle="miter")
+            REC["ops"].append(("line", list(pts), SW, col))
 
         def ring(cx0, cy0, r, col):
-            cv.create_oval(cx0 - r, cy0 - r, cx0 + r, cy0 + r, outline=col, width=SW)
+            REC["ops"].append(("ellipse", cx0, cy0, r, r, SW, col))
+
+        def ellipse(x1, y1, x2, y2, col):
+            REC["ops"].append(("ellipse", (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2, SW, col))
+
+        def arc(cx0, cy0, r, start, extent, col):
+            REC["ops"].append(("arc", cx0, cy0, r, start, extent, SW, col))
 
         def box(x1, y1, x2, y2, col):
-            cv.create_rectangle(x1, y1, x2, y2, outline=col, width=SW)
+            REC["ops"].append(("closed", [x1, y1, x2, y1, x2, y2, x1, y2], SW, col))
 
         def poly(pts, col, smooth=False):
-            cv.create_polygon(*pts, outline=col, fill="", width=SW, joinstyle="miter", smooth=smooth)
+            REC["ops"].append(("closed", softraster.smooth_closed(pts) if smooth else list(pts), SW, col))
+
+        def fillpoly(pts, col):
+            REC["ops"].append(("fill", list(pts), col))
 
         def dot(cx0, cy0, r, col):
-            cv.create_oval(cx0 - r, cy0 - r, cx0 + r, cy0 + r, fill=col, outline="")
+            REC["ops"].append(("disc", cx0, cy0, r, r, col))
+
+        def rectfill(x1, y1, x2, y2, col):
+            REC["ops"].append(("fill", [x1, y1, x2, y1, x2, y2, x1, y2], col))
 
         def level(x1, y1, x2, y2, frac, col):
             """Solid fill from the bottom of the box (x1, y1)-(x2, y2) up to frac."""
             frac = max(0.0, min(1.0, frac))
             if frac > 0:
-                cv.create_rectangle(x1, y2 - (y2 - y1) * frac, x2, y2, fill=col, outline="")
+                rectfill(x1, y2 - (y2 - y1) * frac, x2, y2, col)
+
+        def glyph(xy, text, font, col):
+            REC["texts"].append((xy[0], xy[1], text, font, col))
 
         def P(x, gx, gy):
             """Grid point (gx, gy in 0..12) inside the icon box that starts at x."""
-            return x + gx * u, cy - ic / 2 + gy * u
+            return x + gx * u, REC["top"] + gy * u
 
         def pts(x, *grid):
             out = []
@@ -559,184 +586,211 @@ class Plugin:
                 out += P(x, gx, gy)
             return out
 
-        def i_star(cls, scoop):
-            P_ = pal
+        def soft(key, body):
+            """Wrap an icon body: render it once (anti-aliased) per key, then place the cached image."""
+            bg = pal["bg"]
 
             def f(x):
+                k = (key, ic, bg)
+                hit = cache.get(k)
+                if hit is None:
+                    REC["ops"], REC["texts"], REC["top"] = [], [], M
+                    body(M)
+                    side = int(ic + 2 * M)
+                    img = tk.PhotoImage(width=side, height=side)
+                    img.put(softraster.photo_data(softraster.render(side, side, REC["ops"], bg)))
+                    hit = cache[k] = (img, list(REC["texts"]))
+                img, texts = hit
+                ox, oy = x - M, cy - ic / 2 - M
+                cv.create_image(ox, oy, image=img, anchor="nw")
+                for tx, ty, t, font, col in texts:
+                    cv.create_text(ox + tx, oy + ty, text=t, font=fonts[font], fill=col)
+            return f
+
+        def i_star(cls, scoop):
+            P_ = pal
+            colr = self._star_color(cls)
+
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 if scoop:
                     ring(cx0, cy0, 5.5 * u, P_["good"])
-                dot(cx0, cy0, 3.8 * u, self._star_color(cls))
-            return f
+                dot(cx0, cy0, 3.8 * u, colr)
+            return soft(("star", colr, bool(scoop), P_["good"]), body)
 
         def i_gauge(frac, col):
             P_ = pal
+            q = round(max(0.0, min(1.0, frac)) * 48) / 48
 
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
-                r = 5 * u
-                bb = (cx0 - r, cy0 - r, cx0 + r, cy0 + r)
-                cv.create_oval(*bb, outline=P_["faint"], width=SW)
-                if frac > 0:
-                    cv.create_arc(*bb, start=90, extent=-359.9 * min(1, frac), style="arc", outline=col, width=SW)
+                ring(cx0, cy0, 5 * u, P_["faint"])
+                if q >= 1:
+                    ring(cx0, cy0, 5 * u, col)
+                elif q > 0:
+                    arc(cx0, cy0, 5 * u, 90, -360 * q, col)
                 dot(cx0, cy0, 1.3 * u, col)
-            return f
+            return soft(("gauge", q, col, P_["faint"]), body)
 
         def i_flag(col):
-            def f(x):
+            def body(x):
                 ln(*pts(x, (2.5, 11.5), (2.5, 0.5)), col=col)
                 poly(pts(x, (2.5, 1), (10.5, 3.5), (2.5, 6)), col)
-            return f
+            return soft(("flag", col), body)
 
         LEAF = ((1, 11), (1.8, 5.5), (6.5, 1), (11, 0.8), (10.2, 6.2), (5.5, 10.4))
 
         def i_leaf(col):
-            def f(x):
+            def body(x):
                 poly(pts(x, *LEAF), col, smooth=True)
                 ln(*pts(x, (1, 11), (8.5, 3.5)), col=col)
-            return f
+            return soft(("leaf", col), body)
 
         def i_leaf_q(col):
-            def f(x):
+            def body(x):
                 poly(pts(x, *LEAF), col, smooth=True)
-                cv.create_text(*P(x, 6.2, 6), text="?", font=f_code, fill=col)
-            return f
+                glyph(P(x, 6.2, 6), "?", "code", col)
+            return soft(("leaf_q", col), body)
 
         def i_chevrons(col):
-            def f(x):
+            def body(x):
                 ln(*pts(x, (1.5, 1), (6, 6), (1.5, 11)), col=col)
                 ln(*pts(x, (6.5, 1), (11, 6), (6.5, 11)), col=col)
-            return f
+            return soft(("chevrons", col), body)
 
         def i_fuel(frac, col):
-            def f(x):
+            q = round(max(0.0, min(1.0, frac)) * 24) / 24
+
+            def body(x):
                 # fuel pump; the body below the display fills up with the tank level
                 box(*P(x, 1, 1), *P(x, 7.5, 11.5), col)
                 box(*P(x, 2.8, 2.8), *P(x, 5.7, 4.8), col)
-                level(*P(x, 2.6, 6.4), *P(x, 5.9, 10), frac, col)
+                level(*P(x, 2.6, 6.4), *P(x, 5.9, 10), q, col)
                 ln(*pts(x, (7.5, 2.5), (10, 2.5), (11, 4.5), (11, 9.5), (9.5, 11)), col=col)
-            return f
+            return soft(("fuel", q, col), body)
 
         def i_alert(col):
-            def f(x):
-                cv.create_polygon(*pts(x, (6, 0.5), (11.8, 11.5), (0.2, 11.5)), fill=col, outline="")
-                cv.create_text(*P(x, 6, 7.6), text="!", font=f_code, fill=PANEL_BG)
-            return f
+            def body(x):
+                fillpoly(pts(x, (6, 0.5), (11.8, 11.5), (0.2, 11.5)), col)
+                glyph(P(x, 6, 7.6), "!", "code", PANEL_BG)
+            return soft(("alert", col), body)
 
         def i_planet(col, landed):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 ring(cx0, cy0, 4 * u, col)
                 ln(*pts(x, (0, 8), (12, 4)), col=col)
                 if landed:
                     dot(*P(x, 6, 11.3), 1.3 * u, col)
-            return f
+            return soft(("planet", col, bool(landed)), body)
 
         def i_foot(col):
-            def f(x):
-                cv.create_oval(*P(x, 1, 1), *P(x, 5, 7.5), outline=col, width=SW)
-                cv.create_oval(*P(x, 7, 4.5), *P(x, 11, 11), outline=col, width=SW)
-            return f
+            def body(x):
+                ellipse(*P(x, 1, 1), *P(x, 5, 7.5), col)
+                ellipse(*P(x, 7, 4.5), *P(x, 11, 11), col)
+            return soft(("foot", col), body)
 
         def i_cross(col):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 ring(cx0, cy0, 4 * u, col)
                 ln(*pts(x, (6, 0), (6, 12)), col=col)
                 ln(*pts(x, (0, 6), (12, 6)), col=col)
-            return f
+            return soft(("cross", col), body)
 
         f_cr = tkfont.Font(family=self.head_family, size=size + 1, weight="bold")
         while f_cr.measure("CR") > ic + 2 and f_cr.cget("size") > 6:
             f_cr.configure(size=f_cr.cget("size") - 1)
+        fonts["cr"] = f_cr
 
         def i_orrery(col, star_col):
             P_ = pal
 
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
-                cv.create_oval(cx0 - 6 * u, cy0 - 3.8 * u, cx0 + 6 * u, cy0 + 3.8 * u, outline=P_["line"], width=SW)
+                ellipse(cx0 - 6 * u, cy0 - 3.8 * u, cx0 + 6 * u, cy0 + 3.8 * u, P_["line"])
                 dot(cx0, cy0, 1.5 * u, star_col)
                 dot(cx0 + 6 * u, cy0, 1.4 * u, col)
                 dot(cx0 - 3.6 * u, cy0 - 3 * u, 1.2 * u, col)
-            return f
+            return soft(("orrery", col, star_col, P_["line"]), body)
 
         def i_vial(frac, col):
-            def f(x):
+            q = round(max(0.0, min(1.0, frac)) * 24) / 24
+
+            def body(x):
                 ln(*pts(x, (2.5, 0.8), (9.5, 0.8)), col=col)
                 box(*P(x, 3.8, 0.8), *P(x, 8.2, 11.5), col)
-                level(*P(x, 4.8, 2.5), *P(x, 7.2, 10.5), frac, col)
-            return f
+                level(*P(x, 4.8, 2.5), *P(x, 7.2, 10.5), q, col)
+            return soft(("vial", q, col), body)
 
         def i_stopwatch(col):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 7)
                 ring(cx0, cy0, 4.6 * u, col)
                 ln(*pts(x, (4.5, 0.8), (7.5, 0.8)), col=col)
                 ln(*pts(x, (6, 0.8), (6, 2.4)), col=col)
                 ln(cx0, cy0, *P(x, 8.4, 4.8), col=col)
-            return f
+            return soft(("stopwatch", col), body)
 
         def i_clipboard(col):
-            def f(x):
+            def body(x):
                 box(*P(x, 1.8, 1.5), *P(x, 10.2, 11.5), col)
                 box(*P(x, 4, 0.5), *P(x, 8, 2.5), col)
                 for gy in (5, 7.5, 10):
                     ln(*pts(x, (3.8, gy - 0.5), (8.2, gy - 0.5)), col=col)
-            return f
+            return soft(("clipboard", col), body)
 
         def i_hourglass(col):
-            def f(x):
+            def body(x):
                 ln(*pts(x, (2, 0.8), (10, 0.8)), col=col)
                 ln(*pts(x, (2, 11.2), (10, 11.2)), col=col)
                 ln(*pts(x, (3, 0.8), (9, 11.2)), col=col)
                 ln(*pts(x, (9, 0.8), (3, 11.2)), col=col)
-                cv.create_polygon(*pts(x, (6, 7.5), (8, 10.6), (4, 10.6)), fill=col, outline="")
-            return f
+                fillpoly(pts(x, (6, 7.5), (8, 10.6), (4, 10.6)), col)
+            return soft(("hourglass", col), body)
 
         def i_pin(col):
-            def f(x):
+            def body(x):
                 poly(pts(x, (6, 11.5), (2.2, 6), (2.2, 3.8), (4, 1), (8, 1), (9.8, 3.8), (9.8, 6)), col)
                 dot(*P(x, 6, 4.4), 1.4 * u, col)
-            return f
+            return soft(("pin", col), body)
 
         def i_crate_pax(col):
-            def f(x):
+            def body(x):
                 box(*P(x, 0.8, 5.5), *P(x, 6.2, 11.2), col)
                 ln(*pts(x, (0.8, 5.5), (6.2, 11.2)), col=col)
                 dot(*P(x, 9.3, 2.2), 1.5 * u, col)
                 poly(pts(x, (7.2, 11.2), (7.2, 6.5), (9.3, 4.8), (11.4, 6.5), (11.4, 11.2)), col)
-            return f
+            return soft(("crate_pax", col), body)
 
         def i_target(col):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 ring(cx0, cy0, 3.6 * u, col)
                 dot(cx0, cy0, 1.3 * u, col)
                 for a, b in (((6, 0), (6, 2)), ((6, 10), (6, 12)), ((0, 6), (2, 6)), ((10, 6), (12, 6))):
                     ln(*pts(x, a, b), col=col)
-            return f
+            return soft(("target", col), body)
 
         def i_thermo(col, temp):
-            def f(x):
+            lvl = round(max(0.15, min(1.0, (temp - 50) / 600)) * 12) / 12
+
+            def body(x):
                 box(*P(x, 4.6, 0.8), *P(x, 7.4, 7.8), col)
                 ring(*P(x, 6, 9.4), 2.2 * u, col)
-                lvl = max(0.15, min(1.0, (temp - 50) / 600))
                 level(*P(x, 5.4, 2), *P(x, 6.6, 9.4), lvl, col)
-            return f
+            return soft(("thermo", lvl, col), body)
 
         def i_spin(col):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
-                r = 4.8 * u
-                cv.create_arc(cx0 - r, cy0 - r, cx0 + r, cy0 + r, start=110, extent=290, style="arc",
-                              outline=col, width=SW)
+                arc(cx0, cy0, 4.8 * u, 110, 290, col)
                 ln(*pts(x, (4.2, -0.2), (6.6, 1.2), (4.6, 3.4)), col=col)
                 dot(cx0, cy0, 1.3 * u, col)
-            return f
+            return soft(("spin", col), body)
 
         def i_hex(col):
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 hx = []
                 for k in range(6):
@@ -744,12 +798,12 @@ class Plugin:
                     hx += [cx0 + 5.5 * u * _m.cos(a), cy0 + 5.5 * u * _m.sin(a)]
                 poly(hx, col)
                 dot(cx0, cy0, 1.4 * u, col)
-            return f
+            return soft(("hex", col), body)
 
         def i_sun(col, day):
             P_ = pal
 
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 ring(cx0, cy0, 2.8 * u, col)
                 if day:
@@ -759,40 +813,41 @@ class Plugin:
                            cx0 + 6 * u * _m.cos(a), cy0 + 6 * u * _m.sin(a), col=col)
                 else:
                     ln(*pts(x, (0, 10), (12, 10)), col=P_["line"])
-            return f
+            return soft(("sun", col, bool(day), P_["line"]), body)
 
         def i_cr(col):
-            def f(x):
-                cv.create_text(*P(x, 6, 6), text="CR", font=f_cr, fill=col)
-            return f
+            def body(x):
+                glyph(P(x, 6, 6), "CR", "cr", col)
+            return soft(("cr", col), body)
 
         def i_tag(col):
-            def f(x):
+            def body(x):
                 poly(pts(x, (0.8, 6.5), (6.5, 0.8), (11.2, 0.8), (11.2, 5.5), (5.5, 11.2)), col)
                 dot(*P(x, 8.6, 3.4), 1.2 * u, col)
-            return f
+            return soft(("tag", col), body)
 
         def i_hold(frac, col):
             # cargo hold: a frame with stacked blocks filled from the bottom
-            def f(x):
+            n = 5
+            lit = round(max(0.0, min(1.0, frac)) * n)
+            if frac > 0 and lit == 0:
+                lit = 1
+
+            def body(x):
                 box(*P(x, 3, 0.6), *P(x, 9, 11.4), col)
-                n = 5
-                lit = round(max(0.0, min(1.0, frac)) * n)
-                if frac > 0 and lit == 0:
-                    lit = 1
                 x1, y_top = P(x, 4.6, 2.2)
                 x2, y_bot = P(x, 7.4, 9.8)
                 bh = (y_bot - y_top - (n - 1) * 1.5) / n
                 for k in range(lit):   # k = 0 is the bottom block
                     y2 = y_bot - k * (bh + 1.5)
-                    cv.create_rectangle(x1, y2 - bh, x2, y2, fill=col, outline="")
-            return f
+                    rectfill(x1, y2 - bh, x2, y2, col)
+            return soft(("hold", lit, col), body)
 
         def i_allegiance(name, col):
             # own generic symbols per allegiance (deliberately not the game's logos)
             a = (name or "").lower()
 
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6.3)
                 if a == "federation":      # five-pointed star
                     st = []
@@ -809,52 +864,51 @@ class Plugin:
                     for g in nodes:
                         dot(*P(x, *g), 1.5 * u, col)
                 elif a == "independent":   # open ring
-                    r = 5 * u
-                    cv.create_arc(cx0 - r, cy0 - r, cx0 + r, cy0 + r, start=110, extent=320, style="arc",
-                                  outline=col, width=SW)
+                    arc(cx0, cy0, 5 * u, 110, 320, col)
                 else:                      # other / none: square
                     box(*P(x, 2, 2), *P(x, 10, 10), col)
-            return f
+            return soft(("allegiance", a, col), body)
 
         def i_station(col):
             # ring station with its docking slot
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 ring(cx0, cy0, 5.4 * u, col)
                 box(*P(x, 3.6, 5), *P(x, 8.4, 7), col)
-            return f
+            return soft(("station", col), body)
 
         def i_upload(col):
-            def f(x):
+            def body(x):
                 ln(*pts(x, (1, 11), (11, 11)), col=col)
                 ln(*pts(x, (6, 8.8), (6, 1.2)), col=col)
                 ln(*pts(x, (2.6, 4.6), (6, 1.2), (9.4, 4.6)), col=col)
-            return f
+            return soft(("upload", col), body)
 
         def i_wrench(col):
-            def f(x):
+            def body(x):
                 ln(*pts(x, (1.2, 10.8), (7.4, 4.6)), col=col)
                 ln(*pts(x, (6.2, 0.8), (7.4, 4.6), (11.2, 5.8)), col=col)
-            return f
+            return soft(("wrench", col), body)
 
         def i_bolt(col):
-            def f(x):
+            def body(x):
                 poly(pts(x, (7.5, 0.5), (2, 7), (5.8, 7), (4.5, 11.5), (10, 5), (6.2, 5)), col)
-            return f
+            return soft(("bolt", col), body)
 
         def i_arrow(col, angle):
             P_ = pal
+            q = int(round((angle or 0) / 5.0)) * 5 % 360
 
-            def f(x):
+            def body(x):
                 cx0, cy0 = P(x, 6, 6)
                 r = 6 * u
                 ring(cx0, cy0, r - SW / 2, P_["faint"])
-                a = _m.radians(angle)
+                a = _m.radians(q)
                 needle = []
                 for px, py in ((0, -r + 2.5 * u), (r * 0.5, r * 0.55), (0, r * 0.25), (-r * 0.5, r * 0.55)):
                     needle += [cx0 + px * _m.cos(a) - py * _m.sin(a), cy0 + px * _m.sin(a) + py * _m.cos(a)]
-                cv.create_polygon(*needle, fill=col, outline="")
-            return f
+                fillpoly(needle, col)
+            return soft(("arrow", q, col, P_["faint"]), body)
 
         def hold_tile():
             hold = hd.get("hold")
@@ -1277,7 +1331,7 @@ class Plugin:
                 if len(rows[k]) > 1:
                     gaps[k] = gap + (target - row_w[k]) / (len(rows[k]) - 1)
                 row_w[k] = target
-        W = max(row_w)
+        W = int(math.ceil(max(row_w)))   # whole pixels: Tk returns the width as text later
         sl = 12
         for ri_, r in enumerate(rows):
             rp = row_pals[ri_]
@@ -1289,8 +1343,10 @@ class Plugin:
             # background: trapezoid with slanted lower corners (HUD style)
             cv.create_polygon(x0, y0, x0 + rw, y0, x0 + rw - sl, y0 + H, x0 + sl, y0 + H, fill=rp["bg"], outline="")
             cv.create_line(x0 + sl, y0 + H - 1, x0 + rw - sl, y0 + H - 1, fill=rp["line"])
-            cv.create_line(x0, y0, x0 + sl, y0 + H - 1, fill=rp["accent"])
-            cv.create_line(x0 + rw - 1, y0, x0 + rw - sl - 1, y0 + H - 1, fill=rp["accent"])
+            # slanted ends as anti-aliased images on top of the (aliased) polygon
+            for side in ("left", "right"):
+                img, ix = self._slant_image(side, x0, rw, sl, H, rp)
+                cv.create_image(ix, y0, image=img, anchor="nw")
             if ri_ == len(rows) - 1:
                 cv.create_rectangle(W // 2 - 40, y0 + H - 3, W // 2 + 40, y0 + H - 1, fill=rp["accent"], outline="")
             x = x0 + pad + 12
@@ -1323,6 +1379,32 @@ class Plugin:
             self.panel_label.configure(text="\n".join(summary))
         self.dirty = False
 
+    def _slant_image(self, side, x0, rw, sl, H, rp):
+        """Anti-aliased image of one slanted end of a row: background, accent edge, bottom line."""
+        strip = sl + 4
+        if side == "left":
+            ix = int(math.floor(x0)) - 1
+        else:
+            ix = int(math.ceil(x0 + rw)) - strip + 1
+        ox = x0 - ix                                   # row's left edge in image coordinates
+        frac_l = round((ox % 1) * 4) / 4
+        key = (side, strip, H, sl, frac_l, round(rw % 1 * 4) / 4, rp["bg"], rp["accent"], rp["line"])
+        cache = self.__dict__.setdefault("_slant_cache", {})
+        if key not in cache:
+            if len(cache) > 64:
+                cache.clear()
+            L, R = ox, ox + rw
+            ops = [("fill", [L, 0, R, 0, R - sl, H, L + sl, H], rp["bg"]),
+                   ("line", [L + sl, H - 0.5, R - sl, H - 0.5], 1.0, rp["line"])]
+            if side == "left":
+                ops.append(("line", [L + 0.5, 0, L + sl + 0.5, H], 1.3, rp["accent"]))
+            else:
+                ops.append(("line", [R - 0.5, 0, R - sl - 0.5, H], 1.3, rp["accent"]))
+            img = tk.PhotoImage(width=strip, height=H)
+            img.put(softraster.photo_data(softraster.render(strip, H, ops, TRANSPARENT)))
+            cache[key] = img
+        return cache[key], ix
+
     def tick(self):
         try:
             if self.top is not None:
@@ -1349,6 +1431,8 @@ class Plugin:
                     self.top.withdraw()
         except tk.TclError:
             pass
+        except Exception as e:   # never stop ticking because of one bad frame
+            logger.exception(f"tick failed: {e}")
         if self.root is not None:
             self.root.after(1000, self.tick)
 

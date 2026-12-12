@@ -6,6 +6,7 @@ This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It dr
 ```
 FlightDeck/               <- the plugin folder users copy into EDMC's plugins dir
   load.py                  EDMC entry points + Tk rendering (bar and legacy panels) + settings UI
+  softraster.py            tiny pure-Python anti-aliasing rasterizer (Tk on Windows draws shapes without AA)
   exo_core.py              all game logic, no Tk: journal/status parsing, values, predictions, route, missions
   fonts/                   Orbitron + Saira Semi Condensed (OFL 1.1, keep the OFL-*.txt files next to them)
 tests/
@@ -39,8 +40,10 @@ docs/screenshots/          README images (generated, synthetic data only)
   * Outline style. Solid fill only for amounts (`level`), small dots (`dot`, r <= 1.5u), the warning triangle, the compass needle and the star's class colour.
   * One colour per icon: the tile's state colour (accent, good, amber, warn). Empty or inactive structure uses the row's `faint`/`line`.
   * Straight lines and 45/60 degree angles, square ends, no rounded corners; no text inside icons except `CR`, `!` and `?`.
+  * Anti-aliased: icons go through `soft(key, body)`, which records the draw calls, renders them once with `softraster` into a cached `PhotoImage` and reuses it. Put every parameter that changes the picture (colour, quantised fill level, angle) in `key`. Text in icons (`glyph`) stays a canvas text item. The slanted row ends are AA images too (`_slant_image`). The caches are cleared in `build_overlay`, because a `PhotoImage` belongs to one Tk interpreter.
+  * Keep canvas sizes whole pixels (`int(math.ceil(...))`): `place_bar` centres the window from them.
   * Check new icons on the contact sheet `docs/screenshots/icons.png` (made by `tools/render_demo.py`).
-* **Every tile has its own icon.** Icons are drawn with canvas primitives in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
+* **Every tile has its own icon.** Icons are drawn with the helpers in `render_bar` (`i_*` functions). Do not reuse an icon for a different element. The red warning triangle is the only icon shared, and only by warnings. Icons that read palette colours inside their draw function must capture the palette when they are created (`P_ = pal`), because `pal` changes per row.
 * Colours per row:
   * main = orange `#ff7100`
   * station = purple `#c59bff` (only while docked)
