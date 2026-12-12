@@ -47,6 +47,7 @@ When you target a station in the current system, the row shows that station befo
 Where the targeted station's data comes from:
 1. **Your own last visit.** FlightDeck reads all your journals at startup, so every station you ever docked at is known, as it was at that visit.
 2. **EDSM**, for stations you never visited. FlightDeck asks EDSM once per system for the station list. EDSM data comes from other players and can be out of date, for example missing a recently added Vista Genomics. You can turn this off in Settings; FlightDeck then sends nothing.
+   Fleet carriers are matched on their callsign, so a carrier you docked at before is recognised in any system.
 3. **Only the name.** Offline and never visited: the row shows the name and `?`, without services.
 
 Hull/refuel and cargo value only appear when the station's services are known, and cargo value only while docked.

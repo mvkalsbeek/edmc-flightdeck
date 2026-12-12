@@ -200,6 +200,9 @@ EDSM_SERVICES = (
 _NO_LARGE_PAD = {"outpost", "crateroutpost"}
 
 
+_CALLSIGN = re.compile(r"\b([A-Z0-9]{3}-[A-Z0-9]{3})$", re.I)
+
+
 def max_pad(st: dict) -> str | None:
     """Largest landing pad of a station: 'L', 'M', 'S' or None when unknown."""
     pads = st.get("pads") or {}
@@ -764,6 +767,12 @@ class ExoState:
         st = self.station_cache.get(f"{self.address}|{k}")
         if st:
             return st
+        cs = _CALLSIGN.search(name)
+        if cs:   # fleet carrier: it moves, and the target shows "NAME XXX-XXX", so match on the callsign
+            cs = cs.group(1).lower()
+            for key, v in self.station_cache.items():
+                if key.split("|", 1)[1].endswith(cs):
+                    return v
         st = (self.online_stations.get(self.address) or {}).get(k)
         if st:
             return st

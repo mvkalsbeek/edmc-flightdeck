@@ -179,6 +179,14 @@ def test_target_station():
     assert si["has"]["uc"] and not si["has"]["vg"] and si["has"]["refuel"] and si["has"]["rearm"]
     assert si["faction"] == "Demo Free Traders" and si["dist_ls"] == 880
     assert st.wants_online() is None
+    # a fleet carrier you docked at before, now in this system and targeted by its full name
+    st.journal({"timestamp": fx.ts(43), "event": "Docked", "StationName": "Q7X-2LB", "StationType": "FleetCarrier",
+                "StarSystem": "Elsewhere", "SystemAddress": 77, "MarketID": 3700000001,
+                "StationServices": ["dock", "refuel", "repair", "exploration"], "LandingPads": {"Large": 8}})
+    st.journal({"timestamp": fx.ts(44), "event": "Undocked", "StationName": "Q7X-2LB"})
+    st.status({"Flags": 1, "Destination": {"System": addr, "Body": 13, "Name": "DEMO HAULER Q7X-2LB"}})
+    si = st.station_info()
+    assert si["target"] and si["type"] == "FleetCarrier" and si["has"]["uc"] and si["max_pad"] == "L"
     # no target, no row
     st.status({"Flags": 1})
     assert st.station_info() is None
