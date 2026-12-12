@@ -585,6 +585,13 @@ class ExoState:
                                              "variant": e.get("Variant_Localised", "")})
             st = e.get("ScanType")
             if st == "Log":
+                # the game keeps only one species in progress: logging a new one
+                # discards the unfinished samples of any other species
+                for ob in self.bodies.values():
+                    for osp, orec in ob.species.items():
+                        if (ob is not b or osp != sp) and 0 < orec["stage"] < 3:
+                            orec["stage"] = 0
+                            orec["samples"] = []
                 rec["stage"] = max(rec["stage"], 1)
                 rec["samples"] = []
             elif st == "Sample":

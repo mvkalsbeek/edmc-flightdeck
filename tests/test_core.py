@@ -158,6 +158,22 @@ def test_route_boost_stars():
     assert st.route_info()["boost"] == {"n": 0, "wd": 0, "next": None}
 
 
+def test_new_species_log_discards_unfinished_one():
+    st = build()
+    b = st.bodies[1]
+    def scan(minute, kind, species, genus):
+        st.journal({"timestamp": fx.ts(minute), "event": "ScanOrganic", "ScanType": kind, "Body": 1,
+                    "SystemAddress": fx.SYS_A["addr"], "Species_Localised": species, "Genus_Localised": genus})
+    scan(40, "Log", "Bacterium Demo", "Bacterium")
+    scan(41, "Log", "Tussock Demo", "Tussock")
+    assert b.species["Bacterium Demo"]["stage"] == 0 and b.species["Bacterium Demo"]["samples"] == []
+    assert b.species["Tussock Demo"]["stage"] == 1
+    # a finished species is not affected
+    finished = [r for r in b.species.values() if r["stage"] >= 3]
+    scan(42, "Log", "Bacterium Demo", "Bacterium")
+    assert all(r["stage"] >= 3 for r in finished) and b.species["Tussock Demo"]["stage"] == 0
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):
