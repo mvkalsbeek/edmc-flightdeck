@@ -1260,6 +1260,15 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                 best = (b.short_name(st.system), pv[0], pv[1], b.bio_count)
         if best:
             d["system"]["best_bio"] = {"name": best[0], "lo": best[1], "hi": best[2], "n": best[3]}
+        # all bio bodies, most valuable first; finished bodies last
+        bl = []
+        for b in bio_bodies:
+            done = sum(1 for r in b.species.values() if r["stage"] >= 3)
+            pv = predict_value(b)
+            bl.append({"name": b.short_name(st.system), "n": b.bio_count, "done": done >= b.bio_count,
+                       "hi": pv[1] if pv else 0, "lo": pv[0] if pv else 0})
+        bl.sort(key=lambda x: (x["done"], -x["hi"], x["name"]))
+        d["system"]["bio_list"] = bl
     if show_route:
         ri = st.route_info()
         if ri:

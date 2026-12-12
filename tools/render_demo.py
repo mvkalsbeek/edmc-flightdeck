@@ -35,7 +35,7 @@ def scenario(name):
     P = fresh_plugin()
     st = P.state
     events = fx.missions() + fx.scenario_exploration() if name in ("full", "docked") else fx.scenario_exploration()
-    for e in events:
+    for e in events + fx.extra_bio():
         st.journal(e)
     st.route = fx.navroute()
     if name == "full":

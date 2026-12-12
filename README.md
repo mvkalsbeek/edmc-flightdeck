@@ -24,6 +24,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
 | **Bio** | Biological signals in the system and how many bodies they are on. |
+| **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Est. best** | The bio body most likely to pay off, with a predicted value range. |
 | **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (ELW/WW/AW/terraformables). |
 | **Route** | Jumps and light years left to the destination of your plotted route. |

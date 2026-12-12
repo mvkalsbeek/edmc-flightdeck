@@ -148,3 +148,17 @@ def market():
     return {"MarketID": 999000111, "StationName": "Demo Station", "Items": [
         {"Name": "$tritium_name;", "SellPrice": 51000, "Demand": 900, "DemandBracket": 2},
         {"Name": "$bauxite_name;", "SellPrice": 0, "Demand": 0, "DemandBracket": 0}]}
+
+
+def extra_bio():
+    """Two more bio bodies in SYS_A, for the bio list in demo screenshots."""
+    s = SYS_A
+    return [
+        planet_scan(s, 9, 4, "4 a", atmo_type="SulphurDioxide", atmo="thin sulphur dioxide atmosphere",
+                    temp=165.0, gravity_g=0.08, cls="Rocky body"),
+        planet_scan(s, 9, 5, "5", atmo_type="Ammonia", atmo="thin ammonia atmosphere", temp=170.0, gravity_g=0.2),
+        {"timestamp": ts(9, 30), "event": "FSSBodySignals", "BodyName": s["name"] + " 4 a", "BodyID": 4,
+         "SystemAddress": s["addr"], "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 2}]},
+        {"timestamp": ts(9, 31), "event": "FSSBodySignals", "BodyName": s["name"] + " 5", "BodyID": 5,
+         "SystemAddress": s["addr"], "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]},
+    ]

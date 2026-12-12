@@ -138,7 +138,7 @@ def pick_family(root, wanted, fallbacks):
 TILES = [  # (key, label in settings, row)
     ("unsold", "Unsold data (CR)", "Main bar"), ("star", "Star / scoopable", "Main bar"),
     ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
-    ("bio", "Bio signals", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
+    ("bio", "Bio signals", "Main bar"), ("bio_list", "Bio bodies (value list)", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"), ("scoop_timer", "Scoop timer", "Main bar"),
     ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
@@ -857,6 +857,32 @@ class Plugin:
             if sy["bio_signals"]:
                 tile("bio", i_leaf(BIO), str(sy["bio_signals"]), f"{sy['bio_bodies']}×" if sy["bio_bodies"] > 1 else "",
                      bc=BIO)
+            bl = sy.get("bio_list") or []
+            if bl:
+                # chips: body code on top, predicted value below, one dot per bio signal
+                MAXC = 3
+                chips, rest = bl[:MAXC], len(bl) - MAXC
+                chip_w = max(f_code.measure(c["name"].upper()[:5] + " ✔") + 4 + 5 * min(c["n"], 6) for c in chips)
+                chip_w = max(chip_w, f_small.measure("88.8M")) + 10
+                cw_b = len(chips) * chip_w + (f_code.measure(f"+{rest}") + 6 if rest > 0 else 0)
+                P_ = pal
+
+                def draw_bio_list(x, chips=chips, rest=rest, chip_w=chip_w, P_=P_):
+                    for i, c in enumerate(chips):
+                        xx = x + i * chip_w
+                        done = c["done"]
+                        col = P_["faint"] if done else (BIO if c["hi"] >= 10_000_000 else P_["title"])
+                        label = c["name"].upper()[:5] + (" ✔" if done else "")
+                        cv.create_text(xx, cy - 1, text=label, anchor="sw", font=f_code, fill=col)
+                        lx = xx + f_code.measure(label) + 4
+                        for k in range(0 if done else min(c["n"], 6)):   # one dot per bio signal
+                            cv.create_oval(lx + k * 5, cy - 7, lx + 3 + k * 5, cy - 4, fill=col, outline="")
+                        val = exo_core.fmt_cr(c["hi"]) if c["hi"] else "?"
+                        cv.create_text(xx, cy + 1, text=val, anchor="nw", font=f_small, fill=col)
+                    if rest > 0:
+                        cv.create_text(x + len(chips) * chip_w, cy, text=f"+{rest}", anchor="w", font=f_code,
+                                       fill=P_["dim"])
+                tile("bio_list", None, None, None, custom=draw_bio_list, cw=cw_b)
             bb = sy.get("best_bio")
             if bb and bb["hi"] > 0:
                 rng = exo_core.fmt_range(bb["lo"], bb["hi"])
