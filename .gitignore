@@ -1,8 +1,8 @@
 __pycache__/
 *.pyc
 # per-user runtime files written by the plugin
-ExplorationOverlay/settings.json
-ExplorationOverlay/calibrations.json
+FlightDeck/settings.json
+FlightDeck/calibrations.json
 # never commit real journals
 *.log
 Journal*.json

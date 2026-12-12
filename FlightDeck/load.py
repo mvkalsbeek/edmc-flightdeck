@@ -1,4 +1,4 @@
-"""Exploration Overlay - EDMC plugin.
+"""FlightDeck - EDMC plugin.
 
 Shows exploration stats for the current system and the planet you are near
 or landed on, in a transparent click-through window on top of the game, plus
@@ -18,7 +18,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
-PLUGIN_NAME = "ExplorationOverlay"
+PLUGIN_NAME = "FlightDeck"
 VERSION = "1.0.0"
 
 try:
@@ -1161,7 +1161,7 @@ def plugin_prefs(parent, cmdr, is_beta):
     Chk = nb.Checkbutton if nb else ttk.Checkbutton
     Lbl = nb.Label if nb else ttk.Label
     r = 0
-    Lbl(frame, text=f"Exploration Overlay v{VERSION}").grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 4)); r += 1
+    Lbl(frame, text=f"FlightDeck v{VERSION}").grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 4)); r += 1
     for key, text in [("enabled", "Show overlay"), ("show_system", "Show system info"),
                       ("show_planet", "Show planet row"), ("show_route", "Show route info (jumps, ly, fuel, scoop)"),
                       ("only_when_game_focused", "Only show when Elite has focus"),

@@ -1,4 +1,4 @@
-# EDMC Exploration Overlay
+# EDMC FlightDeck
 
 An [EDMarketConnector](https://github.com/EDCD/EDMarketConnector) (EDMC) plugin for **Elite Dangerous: Odyssey** that shows a compact, HUD-styled dashboard bar at the top centre of your screen. It covers exploration, exobiology, routes and fuel, missions, and the planet you are on.
 
@@ -49,7 +49,7 @@ For planets with bio signals, the plugin predicts which species can grow there. 
 ## Installation
 
 1. Install [EDMC](https://github.com/EDCD/EDMarketConnector/releases) (tested with 6.1, Python 3.13).
-2. Download this repository. In EDMC, open **File → Settings → Plugins → Open** and copy the `ExplorationOverlay` folder into that plugins folder.
+2. Download `FlightDeck-<version>.zip` from the [latest release](https://github.com/mvkalsbeek/edmc-flightdeck/releases/latest). In EDMC, open **File → Settings → Plugins → Open** and extract the zip there, so you get a `FlightDeck` folder in that plugins folder.
    On Windows this is usually `%LOCALAPPDATA%\EDMarketConnector\plugins\`.
 3. Restart EDMC.
 4. Run Elite Dangerous in **Borderless** or **Windowed** mode. A topmost window cannot draw over exclusive fullscreen.
@@ -58,7 +58,7 @@ By default the bar is only visible while Elite has focus, and it hides on the ga
 
 ## Settings
 
-Open **EDMC → Settings → ExplorationOverlay**:
+Open **EDMC → Settings → FlightDeck**:
 
 ![Settings](docs/screenshots/settings.png)
 
@@ -67,7 +67,7 @@ Open **EDMC → Settings → ExplorationOverlay**:
 * Colours of the main, mission and planet rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.
 
-Settings are stored in `ExplorationOverlay/settings.json`.
+Settings are stored in `FlightDeck/settings.json`.
 
 ### Calibrating local time
 The journal contains rotation and orbital periods, but not the planet's current rotation *phase*. To get local time:
@@ -91,6 +91,6 @@ xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py   # regenera
 ```
 
 ## License
-Code: [MIT](LICENSE). Fonts: [Orbitron](ExplorationOverlay/fonts/OFL-Orbitron.txt) and [Saira Semi Condensed](ExplorationOverlay/fonts/OFL-Saira.txt), under the SIL Open Font License 1.1.
+Code: [MIT](LICENSE). Fonts: [Orbitron](FlightDeck/fonts/OFL-Orbitron.txt) and [Saira Semi Condensed](FlightDeck/fonts/OFL-Saira.txt), under the SIL Open Font License 1.1.
 
 Elite Dangerous is a trademark of Frontier Developments plc. This project is not affiliated with or endorsed by Frontier Developments.

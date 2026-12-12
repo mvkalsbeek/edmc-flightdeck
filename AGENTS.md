@@ -1,10 +1,10 @@
 # AGENTS.md — instructions for AI coding agents
 
-This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard bar over the game. Read this file before you change anything.
+This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It draws a HUD-style dashboard over the game: one bar per topic (system/route, planet, missions). New topics should become a new row, not extra tiles in the main bar. Read this file before you change anything.
 
 ## Layout
 ```
-ExplorationOverlay/        <- the plugin folder users copy into EDMC's plugins dir
+FlightDeck/               <- the plugin folder users copy into EDMC's plugins dir
   load.py                  EDMC entry points + Tk rendering (bar and legacy panels) + settings UI
   exo_core.py              all game logic, no Tk: journal/status parsing, values, predictions, route, missions
   fonts/                   Orbitron + Saira Semi Condensed (OFL 1.1, keep the OFL-*.txt files next to them)

@@ -8,7 +8,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "ExplorationOverlay"))
+sys.path.insert(0, os.path.join(HERE, "..", "FlightDeck"))
 sys.path.insert(0, HERE)
 
 import exo_core as c  # noqa: E402

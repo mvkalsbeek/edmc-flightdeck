@@ -1,7 +1,7 @@
 """Render README screenshots from synthetic data (no real journal needed).
 
 Linux:   xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py
-Needs:   python3-tk, ImageMagick (`import`), and the fonts from ExplorationOverlay/fonts
+Needs:   python3-tk, ImageMagick (`import`), and the fonts from FlightDeck/fonts
          installed for the X server (e.g. copy them to ~/.fonts and run fc-cache).
 Writes:  docs/screenshots/*.png
 """
@@ -15,7 +15,7 @@ import time
 import tkinter as tk
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "ExplorationOverlay"))
+sys.path.insert(0, os.path.join(ROOT, "FlightDeck"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 import exo_core as c  # noqa: E402

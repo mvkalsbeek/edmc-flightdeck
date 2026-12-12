@@ -1,4 +1,4 @@
-"""Exploration Overlay - core logic (no Tk, testable on its own).
+"""FlightDeck - core logic (no Tk, testable on its own).
 
 Tracks what has been scanned, mapped and sampled in the current system and
 on the current planet, and turns that into overlay data.
