@@ -986,6 +986,8 @@ class Plugin:
                     parts.append("NO REPAIR")
                 if (sh.get("fuel_missing") or 0) >= 0.5 and not sh.get("refuel"):
                     parts.append("NO FUEL")
+            if hull >= 0.995 and not parts:   # undamaged and nothing to warn about: no tile
+                return
             tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", " · ".join(parts),
                  bc=col, sc=pal["warn"] if parts else None)
 

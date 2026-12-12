@@ -31,7 +31,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
 | **Cargo hold** | Gauge of how full your cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
-| **Hull** | Hull integrity: amber below 80 %, red below 50 %. While docked, red `NO REPAIR` / `NO FUEL` when you need it and this station cannot do it. |
+| **Hull** | Only shown when the hull is damaged. Hull integrity: amber below 80 %, red below 50 %. While docked, red `NO REPAIR` / `NO FUEL` when you need it and this station cannot do it. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Warnings** | `SCOOP · LAST CHANCE` if the next scoopable star on the route is out of range with your current fuel. |
 | **Missions** | Active missions out of 20, and the total reward. |
