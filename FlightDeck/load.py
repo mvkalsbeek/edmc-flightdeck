@@ -321,13 +321,23 @@ class Plugin:
             self.render_panels()
         if self.settings.get("layout", "bar") == "bar":
             self.place_bar()
+        elif self.top is not None:
+            try:  # panels: drop any fixed size left over from the bar layout
+                self.top.geometry(f"+{int(self.settings['x'])}+{int(self.settings['y'])}")
+                self.top.wm_geometry("")
+                self.top.geometry(f"+{int(self.settings['x'])}+{int(self.settings['y'])}")
+            except tk.TclError:
+                pass
 
     def place_bar(self):
         try:
             w = int(self.canvas.cget("width"))
+            h = int(self.canvas.cget("height"))
             sw = self.top.winfo_screenwidth()
             x = int((sw - w) / 2 + int(self.settings.get("bar_x_offset", 0)))
-            self.top.geometry(f"+{x}+{int(self.settings.get('bar_y', 0))}")
+            # set the size explicitly too: a layered, override-redirect window does not
+            # always shrink with its canvas, which left a narrower bar off-centre
+            self.top.geometry(f"{w}x{h}+{x}+{int(self.settings.get('bar_y', 0))}")
         except tk.TclError:
             pass
 
