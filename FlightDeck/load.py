@@ -1353,7 +1353,10 @@ def journal_entry(cmdr, is_beta, system, station, entry, state):
 def dashboard_entry(cmdr, is_beta, entry):
     try:
         P.gui_focus = entry.get("GuiFocus", 0) or 0
-        P.hardpoints = bool((entry.get("Flags") or 0) & (1 << 6))   # hardpoints deployed
+        fl = entry.get("Flags") or 0
+        # combat = hardpoints deployed (bit 6) in combat HUD mode. In analysis mode (bit 27) bit 6
+        # means scanners/utilities are deployed, and in supercruise (bit 4) you cannot fight.
+        P.hardpoints = bool(fl & (1 << 6)) and not fl & (1 << 27) and not fl & (1 << 4)
         P.state.status(entry)
         P.dirty = True
     except Exception as e:
