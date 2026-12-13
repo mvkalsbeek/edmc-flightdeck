@@ -151,8 +151,9 @@ You only need to do this once per planet, because orbits and rotation are determ
 See [AGENTS.md](AGENTS.md) for the architecture, conventions and how to test.
 
 ```bash
-python -m pytest -q                 # or: python tests/test_core.py
-python -m flake8                    # style check (settings in setup.cfg)
+python tools/check.py               # tests, convention checks and flake8 in one go
+python -m pytest -q                 # or: python tests/test_core.py and python tests/test_conventions.py
+python tools/canvas_snapshot.py --base HEAD   # did a change alter what the bar draws? (any OS)
 xvfb-run -a -s "-screen 0 1600x1200x24" python3 tools/render_demo.py   # regenerate screenshots
 ```
 
