@@ -220,6 +220,7 @@ class Plugin:
         if now - self._lookups.get((kind, addr), -1e9) < LOOKUP_RETRY:
             return
         self._lookups[(kind, addr)] = now
+        logger.info(f"EDSM {kind} lookup for {name} started")
         threading.Thread(target=self._fetch, args=(kind, url, addr, name), daemon=True).start()
 
     def _fetch(self, kind, url, addr, name):
@@ -233,6 +234,9 @@ class Plugin:
         except Exception as e:   # offline, EDSM down, bad answer: just show what we know
             logger.info(f"EDSM {kind} lookup for {name} failed: {e}")
             return
+        summary = data if kind == "value" else f"{len((data or {}).get('stations') or [])} stations" \
+            if isinstance(data, dict) else type(data).__name__
+        logger.info(f"EDSM {kind} lookup for {name}: {str(summary)[:300]}")
         self._online_results.append((kind, addr, data))
 
     # ---------------- settings ----------------
@@ -1637,6 +1641,7 @@ def plugin_app(parent: tk.Frame):
     P.panel_status.grid(row=2, column=0, columnspan=2, sticky="w")
     P.build_overlay()
     P.root.after(1000, P.tick)
+    P.root.after(1500, P.maybe_lookup)   # Status.json may not change for a while after a restart
     return frame
 
 
