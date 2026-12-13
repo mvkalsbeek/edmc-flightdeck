@@ -181,6 +181,7 @@ TILES = [  # (key, label in settings, row)
     ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Warnings"),
     ("w_repair", "No repair here (docked, damaged)", "Warnings"),
     ("w_refuel", "No refuel here (docked, fuel needed)", "Warnings"),
+    ("w_honk", "Discovery scan not done (HONK!)", "Warnings"),
     ("p_footfall", "First footfall available", "Warnings"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (only when damaged)", "Main bar"),
     ("missions", "Mission counter", "Main bar"),
@@ -1226,7 +1227,9 @@ class Plugin:
                 tile("bodies", i_gauge(frac, col), f"{sy['scanned']}/{sy['total']}", "",
                      bc=col if col == pal["good"] else None)
             else:
-                tile("bodies", i_gauge(0, pal["warn"]), f"{sy['scanned']}/?", "HONK!", bc=pal["warn"], sc=pal["warn"])
+                tile("bodies", i_gauge(0, pal["dim"]), f"{sy['scanned']}/?", "")
+                if not (self.state.landed or self.state.station is not None):   # only while flying the ship
+                    warns.append(("w_honk", "alert", "HONK!", "DISCOVERY SCAN", "amber"))
             if sy["new"]:
                 tile("firstdisc", i_flag(pal["good"]), str(sy["new"]), "", bc=pal["good"])
             if sy["bio_signals"]:

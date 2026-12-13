@@ -24,7 +24,7 @@ The system you are in, your route, and everything about your own ship.
 | **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Next to it the split, stacked: carto, bio and (only when you have them) vouchers. Exobiology is exact. Cartographics is a conservative estimate. |
 | **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. Notable bodies follow after a `·` (`ELW`, `WW`, `AW`, `TF`). |
 | **Star** | Star class with its colour, and a blue ring if you can scoop it. |
-| **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
+| **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows `?` for the total until you do a discovery scan (the `HONK!` warning reminds you). Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
 | **Bio** | Biological signals in the system and how many bodies they are on. |
 | **Bio total** | Predicted value range of all bio in the system that you have not finished yet, added up. Only shown when more than one body is still open (with one, the bio bodies list already says it). |
@@ -47,6 +47,7 @@ Always the bottom row, under the mission row too. It slides out when a warning c
 | Tile | What it shows |
 |---|---|
 | **Scoop / fuel** | `SCOOP · LAST CHANCE`: the next scoopable star on the route is out of range with your current fuel. `SCOOP · LAST STAR` (amber): this is the last scoopable star of the route. `FUEL · NO SCOOP IN RANGE`: you cannot reach a scoopable star. Only while you fly the ship, not when landed, docked, in the SRV or on foot. |
+| **Honk** | `HONK! · DISCOVERY SCAN` (amber): you have not done a discovery scan in this system yet. Only while you fly the ship. |
 | **No repair** | Docked with a damaged hull at a station that cannot repair. |
 | **No refuel** | Docked with fuel to take on at a station without refuel. |
 | **First footfall** | `FIRST FOOTFALL!` in blue, on the planet you are at, when nobody has set foot there yet, so exobiology is worth ×5. Bodies with a settlement never show it: the game reports them as not footfalled, but that flag is not reliable there. |
