@@ -26,3 +26,4 @@ First public release.
 * The "no refuel here" warning no longer depends on the hull being known. Which warnings apply, and the amber/red levels of hull and cargo hold, are now decided (and tested) in the game logic instead of the drawing code.
 * Development: `tools/check.py` runs every automatic check of the definition of done; `tests/test_conventions.py` checks the rules from AGENTS.md that code can verify (tile registration, one icon per tile, stroke weight, README tile tables, no UI imports in the core, EDSM as the only network call, no private files); `tools/canvas_snapshot.py` shows whether a change alters what the bar draws.
 * Development: AGENTS.md reorganised into how to work, rules, decisions (with the reason for each) and reference, and brought up to date; `CLAUDE.md` points Claude-based agents to it.
+* Development: GitHub Actions runs `tools/check.py` on every push and pull request (Python 3.11 and 3.13).
