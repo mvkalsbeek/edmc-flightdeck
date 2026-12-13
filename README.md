@@ -47,7 +47,7 @@ Always the bottom row. It slides out when a warning comes up, and the light behi
 | **Scoop / fuel** | `SCOOP · LAST CHANCE`: the next scoopable star on the route is out of range with your current fuel. `SCOOP · LAST STAR` (amber): this is the last scoopable star of the route. `FUEL · NO SCOOP IN RANGE`: you cannot reach a scoopable star. Only while you fly the ship, not when landed, docked, in the SRV or on foot. |
 | **No repair** | Docked with a damaged hull at a station that cannot repair. |
 | **No refuel** | Docked with fuel to take on at a station without refuel. |
-| **First footfall** | `FIRST FOOTFALL!` in green, on the planet you are at, when nobody has set foot there yet, so exobiology is worth ×5. Bodies with a settlement never show it: the game reports them as not footfalled, but that flag is not reliable there. |
+| **First footfall** | `FIRST FOOTFALL!` in blue, on the planet you are at, when nobody has set foot there yet, so exobiology is worth ×5. Bodies with a settlement never show it: the game reports them as not footfalled, but that flag is not reliable there. |
 
 ### Station row (purple, while docked or with a station targeted)
 ![Station row](docs/screenshots/row-station.png)

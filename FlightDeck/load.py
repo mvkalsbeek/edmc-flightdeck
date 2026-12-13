@@ -107,7 +107,7 @@ MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
 WARN_ACCENT = "#ff3b30"   # warnings row: red, its tiles keep pulsing
-FOOTFALL_GREEN = "#4fd46a"   # good news in the warnings row: first footfall still available
+FOOTFALL_BLUE = "#5ec8ff"   # good news in the warnings row (first footfall): HUD blue, like "good" elsewhere
 WARN_BG = "#1f0806"
 WARN_TEXT = "#ff6a60"
 PULSE_S = 1.6             # one pulse of a warning's backlight (seconds)
@@ -1542,7 +1542,7 @@ class Plugin:
             pal = palette(WARN_ACCENT, WARN_BG)
             tiles.append(("ROW", pal, "warnings"))
             for key, icon_name, big, small, sev in warns:
-                col = {"amber": CARGO_AMBER, "good": FOOTFALL_GREEN}.get(sev, WARN_TEXT)
+                col = {"amber": CARGO_AMBER, "good": FOOTFALL_BLUE}.get(sev, WARN_TEXT)
                 icon_w = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c),
                           "foot": i_foot}[icon_name](col)
                 tile(key, icon_w, big, small, bc=col, sc=col, pulse=True)
