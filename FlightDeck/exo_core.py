@@ -469,9 +469,11 @@ class ExoState:
         self.target_system = ""
         # station (while docked) and ship condition
         self.station: dict | None = None
-        # bodies where first footfall is gone although Scan says WasFootfalled false:
-        # a settlement is there (the flag is unreliable on such bodies) or you walked there yourself
+        # bodies with a settlement: Scan says WasFootfalled false there, but that flag is unreliable
         self.footfall_taken: set[tuple] = set()
+        # bodies you stepped out on yourself: the first footfall is yours, so it is no longer available,
+        # but your exobiology there still earns the x5 bonus (the game pays it on bodies not footfalled at scan)
+        self.own_footfall: set[tuple] = set()
         # station you have targeted (Status.json Destination) and what we know about stations
         self.destination: dict | None = None
         self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
@@ -856,12 +858,15 @@ class ExoState:
                 self.station, pad=None, source="visit", updated=e.get("timestamp"))
         elif ev in ("Undocked", "FSDJump", "Died") or (ev == "Location" and not e.get("Docked")):
             self.station = None
-        if (ev == "ApproachSettlement" or (ev == "Disembark" and e.get("OnPlanet"))) and e.get("BodyID") is not None:
+        if ev == "ApproachSettlement" and e.get("BodyID") is not None:
             if e.get("SystemAddress") in (None, self.address):
                 self.footfall_taken.add((self.address, e["BodyID"]))
                 b = self.bodies.get(e["BodyID"])
                 if b:
                     b.was_footfalled = True
+        elif ev == "Disembark" and e.get("OnPlanet") and e.get("BodyID") is not None:
+            if e.get("SystemAddress") in (None, self.address):
+                self.own_footfall.add((self.address, e["BodyID"]))
         if ev == "FSSSignalDiscovered" and e.get("IsStation") and e.get("SignalName"):
             if e.get("SystemAddress") in (None, self.address):
                 t = SIGNAL_STATION_TYPES.get(str(e.get("SignalType") or "").lower(), "")
@@ -1395,7 +1400,9 @@ class ExoState:
                     flags.append("first discovery!")
                 if not b.was_mapped and b.mapped:
                     flags.append("first mapped!")
-                if not b.was_footfalled:
+                if (self.address, b.id) in self.own_footfall and not b.was_footfalled:
+                    flags.append("your first footfall: ×5 exobio")
+                elif not b.was_footfalled:
                     flags.append("FIRST FOOTFALL possible ×5 exobio")
                 elif b.landable:
                     flags.append("already footfalled")
@@ -1582,14 +1589,15 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                 near = min(r["samples"], key=lambda p: haversine_m(st.lat, st.lon, p[0], p[1], radius))
                 sample = {"species": sp, "dist": dist, "need": need,
                           "bearing": bearing_deg(st.lat, st.lon, near[0], near[1]), "heading": st.heading}
+        own_ff = (st.address, b.id) in st.own_footfall
         d["planet"] = {
             "name": b.short_name(st.system), "landed": st.landed,
             "gravity": (b.gravity / 9.80665) if b.gravity else None, "temp": b.temp or None,
             "atmo": bool(b.atmo), "landable": b.landable,
             "first_disc": b.scanned and not b.was_discovered,
-            "first_footfall": b.scanned and not b.was_footfalled and b.landable,
-            # True: nobody landed yet, False: footfall taken, None: unknown / not landable
-            "footfall": (not b.was_footfalled) if (b.scanned and b.landable) else None,
+            "first_footfall": b.scanned and b.landable and not b.was_footfalled and not own_ff,
+            # True: nobody landed yet, False: footfall taken (also by you), None: unknown / not landable
+            "footfall": (not b.was_footfalled and not own_ff) if (b.scanned and b.landable) else None,
             "bio": max(b.bio_count, len(b.species)),
             "done": sum(1 for s in species if s["stage"] >= 3),
             "species": species, "sample": sample,

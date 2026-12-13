@@ -213,11 +213,14 @@ def test_footfall_state():
     assert c.hud_data(st)["planet"]["footfall"] is False
     st.journal(fx.planet_scan(fx.SYS_A, 51, 1, "1", discovered=False))
     assert c.hud_data(st)["planet"]["footfall"] is False
-    # stepping out yourself takes it too
+    # stepping out yourself takes it too, but what you analyse there still earns the x5 bonus
     st = build()
     st.journal({"timestamp": fx.ts(52), "event": "Disembark", "SRV": False, "OnPlanet": True, "BodyID": 1,
                 "SystemAddress": fx.SYS_A["addr"], "Body": st.bodies[1].name})
     assert c.hud_data(st)["planet"]["footfall"] is False
+    st.journal({"timestamp": fx.ts(53), "event": "ScanOrganic", "ScanType": "Analyse", "Genus_Localised": "Stratum",
+                "Species_Localised": "Stratum Tectonicas", "SystemAddress": fx.SYS_A["addr"], "Body": 1})
+    assert ("Stratum Tectonicas", c.species_value("Stratum Tectonicas") * 5) in st.unsold_bio
 
 
 def test_ship_info_and_edsm_value():
