@@ -1094,11 +1094,11 @@ class Plugin:
             small = ""
             ev_ = sy.get("edsm_value")
             if ev_ and ev_["map"] > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies; FSS/MAP marks it
-                small = f"FSS {exo_core.fmt_cr(ev_['fss'])} MAP {exo_core.fmt_cr(ev_['map'])}"
+                small = f"FSS {exo_core.fmt_cr(ev_['fss'])} · MAP {exo_core.fmt_cr(ev_['map'])}"
             elif sy["value_full"] > sy["value"]:
                 small = "→" + exo_core.fmt_cr(sy["value_full"])
             if sy["special"]:
-                small += " " + " ".join(sorted(set(sy["special"])))
+                small += (" · " if small else "") + " ".join(sorted(set(sy["special"])))
             tile("value", i_orrery(pal["accent"], self._star_color(sy["star"])), exo_core.fmt_cr(sy["value"]), small)
         # ---- route ----
         ri = hd.get("route")
