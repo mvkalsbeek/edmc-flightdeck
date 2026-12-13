@@ -37,10 +37,11 @@ except Exception:
     nb = None
 
 _here = os.path.dirname(os.path.abspath(__file__))
-if _here not in sys.path:
-    sys.path.insert(0, _here)
-import exo_core  # noqa: E402
-import softraster  # noqa: E402
+try:   # EDMC imports this file as FlightDeck.load: take our modules from our own folder (EDMC PLUGINS.md)
+    from . import exo_core, softraster
+except ImportError:   # imported directly (tests, tools), with this folder on sys.path
+    import exo_core
+    import softraster
 
 DEFAULTS = {
     "enabled": True,

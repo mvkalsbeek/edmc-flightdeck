@@ -106,13 +106,15 @@ Vista Genomics pays for every species on every body. The same species on another
 
 ## Installation
 
-1. Install [EDMC](https://github.com/EDCD/EDMarketConnector/releases) (tested with 6.1, Python 3.13).
+1. Install [EDMC](https://github.com/EDCD/EDMarketConnector/releases) 6.1 or later (tested with 6.1.2 on Windows 11).
 2. Download `FlightDeck-<version>.zip` from the [latest release](https://github.com/mvkalsbeek/edmc-flightdeck/releases/latest). In EDMC, open **File → Settings → Plugins → Open** and extract the zip there, so you get a `FlightDeck` folder in that plugins folder.
    On Windows this is usually `%LOCALAPPDATA%\EDMarketConnector\plugins\`.
 3. Restart EDMC.
 4. Run Elite Dangerous in **Borderless** or **Windowed** mode. A topmost window cannot draw over exclusive fullscreen.
 
 By default the bar is only visible while Elite has focus, and it hides on the galaxy and system map.
+
+The overlay needs **Windows**: a transparent, click-through window is a Windows feature. On Linux and macOS the plugin loads, but the bar is drawn in an ordinary opaque window.
 
 ## Settings
 

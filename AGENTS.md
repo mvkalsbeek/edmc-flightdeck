@@ -126,7 +126,15 @@ Do all of these before you call a change finished:
 3. Regenerate the screenshots with `tools/render_demo.py` when anything visible changes (bars, rows, icon sheet and the settings page), and look at them. If you cannot run it, say so in your report, together with the output of `tools/canvas_snapshot.py`. Extend `tests/fixtures.py` (synthetic data only) if a new tile does not show up in the demo.
 4. Add a line to `CHANGELOG.md` under an "Unreleased" heading (or the version being prepared).
 5. Update this file when you change a rule, a decision or anything it describes.
-6. Commit and push to `main`. When preparing a release, bump `VERSION` in `load.py` (semver), build the zip with `git archive --format=zip -o FlightDeck-X.Y.Z.zip HEAD FlightDeck`, and update `pluginVer`, `pluginHash`, `pluginVT` and `pluginLastUpdate` in the registry entry.
+6. Commit and push to `main`.
+
+## Releasing
+
+1. Bump `VERSION` in `load.py` (strict semver, no `v`), give the CHANGELOG section its version and date, commit and push. CI must be green.
+2. Build the zip from that commit: `git archive --format=zip --prefix=FlightDeck/ --add-file=LICENSE --prefix= -o dist/FlightDeck-X.Y.Z.zip HEAD FlightDeck`. The MIT licence must be inside the zip. The zip holds the commit id, so the same commit always gives the same SHA256 and any new commit a new zip.
+3. Upload the zip to VirusTotal; its link is `https://www.virustotal.com/gui/file/<sha256>`. Install the zip in EDMC and try it.
+4. Tag the commit `vX.Y.Z` and publish a GitHub release with the zip attached (`gh release create`).
+5. Update `plugins/FlightDeck.json` in [EDCD/EDMC-Plugin-Registry](https://github.com/EDCD/EDMC-Plugin-Registry) with a PR (one file per PR, see its `docs/CONTRIBUTING.md`): `pluginVer`, `pluginZip`, `pluginHash`, `pluginVT`, `pluginLastUpdate` and `pluginLastTestedEDMC`. Its standards (`docs/STANDARDS.md`) apply to every release.
 
 ## Domain notes
 

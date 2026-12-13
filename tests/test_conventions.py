@@ -161,6 +161,22 @@ def test_test_runner_block_is_last():
             assert not m or "\ndef test_" not in src[m.start():], f"{fn}: a test below the __main__ block never runs"
 
 
+def test_loads_like_edmc_with_own_modules():
+    # EDMC 6 imports the plugin as <dir>.load and puts the plugin folder on sys.path. A plain "import exo_core"
+    # would be shared by all plugins (EDMC PLUGINS.md, "Common Resources"): ours must come from our own package.
+    code = (
+        "import importlib, sys\n"
+        f"sys.path.append({ROOT!r}); sys.path.append({PKG!r})\n"
+        "m = importlib.import_module('.load', 'FlightDeck')\n"
+        "assert m.exo_core.__name__ == 'FlightDeck.exo_core', m.exo_core.__name__\n"
+        "assert m.softraster.__name__ == 'FlightDeck.softraster', m.softraster.__name__\n"
+        "assert 'exo_core' not in sys.modules and 'softraster' not in sys.modules\n"
+        "assert sys.path[0] != " + repr(PKG) + ", 'plugin folder pushed to the front of sys.path'\n"
+    )
+    p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr.strip().splitlines()[-1]
+
+
 def test_no_private_files_tracked():
     # Privacy rules: never commit real journal data or per-user runtime files
     try:

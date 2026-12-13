@@ -7,3 +7,6 @@ FlightDeck/calibrations.json
 *.log
 Journal*.json
 .pytest_cache/
+
+# release archives (built by git archive, attached to GitHub releases)
+dist/
