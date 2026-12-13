@@ -8,10 +8,10 @@ First public release.
 * Exploration: unsold data and unredeemed vouchers on board, star and scoopability, bodies scanned, first discoveries, system value (right next to the value on board), bio signals, the predicted bio value of the whole system and a list of bio bodies sorted by predicted value.
 * Ship status in the main bar (keeps showing your ship, also in the SRV or on foot): cargo hold gauge next to fuel (amber from 75 %, red from 90 %) and hull, with repair/refuel warnings while docked.
 * Optional EDSM estimate of the whole system's value (shown as `FSS` and `MAP`).
-* Warnings in their own red row at the bottom of the bar, with a pulsing backlight: last chance to scoop and no scoop in range (only while flying the ship), no repair/refuel at this station.
+* Warnings in their own red row at the bottom of the bar, with a pulsing backlight: last chance to scoop and no scoop in range (only while flying the ship), no repair/refuel at this station, and (in green) first footfall still available.
 * Route: jumps and light years left, fuel needed (fitted on your own jumps), last-chance-to-scoop warning, scoop timer, optional neutron/white dwarf counter.
 * Exobiology: species prediction per body, sample pips, value in progress, sample distance and compass.
-* Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration, `FIRST FOOTFALL!` only when it is still available.
+* Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration.
 * Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, cargo value at this market.
 * Own icon per station type (ring station, outpost, fleet carrier, megaship, asteroid base, construction site, settlement, surface port, surface outpost).
 * Station row also for a targeted station in the current system, from your own last visit, or EDSM (own setting, marked in the row).

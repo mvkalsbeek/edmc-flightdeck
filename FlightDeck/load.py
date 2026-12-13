@@ -107,7 +107,9 @@ MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
 WARN_ACCENT = "#ff3b30"   # warnings row: red, its tiles keep pulsing
+FOOTFALL_GREEN = "#4fd46a"   # good news in the warnings row: first footfall still available
 WARN_BG = "#1f0806"
+WARN_TEXT = "#ff6a60"
 PULSE_S = 1.6             # one pulse of a warning's backlight (seconds)
 CARGO_AMBER = "#ffc24a"   # cargo hold 75-90 % full
 FONT_DIR = os.path.join(_here, "fonts")
@@ -179,6 +181,7 @@ TILES = [  # (key, label in settings, row)
     ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Warnings"),
     ("w_repair", "No repair here (docked, damaged)", "Warnings"),
     ("w_refuel", "No refuel here (docked, fuel needed)", "Warnings"),
+    ("p_footfall", "First footfall available", "Warnings"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
     ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
@@ -189,7 +192,7 @@ TILES = [  # (key, label in settings, row)
     ("p_gravity", "Gravity", "Planet"), ("p_temp", "Temperature/atmosphere", "Planet"),
     ("p_day", "Day length/orbit", "Planet"), ("p_localtime", "Local time (after calibration)", "Planet"),
     ("p_materials", "Rare materials", "Planet"),
-    ("p_footfall", "First footfall", "Planet"), ("p_species", "Species + samples", "Planet"),
+    ("p_species", "Species + samples", "Planet"),
     ("p_exobio", "Exobio value/estimate", "Planet"), ("p_sample", "Sample distance/compass", "Planet"),
 ]
 TILE_DEFAULTS = {k: True for k, _, _ in TILES}
@@ -1488,7 +1491,7 @@ class Plugin:
                 txt = " · ".join(f"{exo_core.ELEMENT_SYMBOL.get(n.lower(), n[:2])} {p:.1f}%" for n, p in pl["rare"])
                 tile("p_materials", i_hex(pal["accent"]), txt, "RARE MATERIALS")
             if pl.get("footfall"):   # only when nobody has landed here yet
-                tile("p_footfall", i_foot(pal["good"]), "FIRST FOOTFALL!", "", bc=pal["good"], bf=f_bigtext)
+                warns.append(("p_footfall", "foot", "FIRST FOOTFALL!", "", "good"))   # shown in the warnings row
             if pl["species"] or pl["bio"]:
                 # species as codes with 3 pips
                 sp_list = pl["species"][:6]
@@ -1534,13 +1537,14 @@ class Plugin:
                     icon = i_arrow(col, smp["bearing"] - smp["heading"])
                 tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
-        # ---- warnings: own red row right under the main bar, backlight keeps pulsing ----
+        # ---- warnings: own red row at the bottom, backlight keeps pulsing ----
         if warns:
             pal = palette(WARN_ACCENT, WARN_BG)
             tiles.append(("ROW", pal, "warnings"))
             for key, icon_name, big, small, sev in warns:
-                col = CARGO_AMBER if sev == "amber" else "#ff6a60"
-                icon_w = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c)}[icon_name](col)
+                col = {"amber": CARGO_AMBER, "good": FOOTFALL_GREEN}.get(sev, WARN_TEXT)
+                icon_w = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c),
+                          "foot": i_foot}[icon_name](col)
                 tile(key, icon_w, big, small, bc=col, sc=col, pulse=True)
             pal = main_pal
         if not tiles:
@@ -1636,8 +1640,10 @@ class Plugin:
                 if glow:
                     # backlight: a soft light in the row colour fades in behind the tile and out again.
                     # Only its two images change per frame (_glow_tick), the bar is not redrawn.
+                    # a warning that is not red (amber, first footfall green) glows in its own colour
+                    grp = dict(rp, accent=bc) if glow < 0 and bc != WARN_TEXT else rp
                     gl = {"t0": glow, "x": int(x - g / 2), "y": y0 + 1, "w": int(w + g), "h": H - 3,
-                          "rp": rp, "icon": None}
+                          "rp": grp, "icon": None}
                     gl["lvl"] = self._glow_step(time.monotonic() - glow, glow < 0)
                     gl["item"] = cv.create_image(gl["x"], gl["y"], image=self._glow_image(gl, gl["lvl"]),
                                                  anchor="nw")
