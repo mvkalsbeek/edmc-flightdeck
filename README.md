@@ -35,7 +35,6 @@ The system you are in, your route, and everything about your own ship.
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Cargo hold** | Gauge of how full your ship's cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
 | **Hull** | Only shown when the hull is damaged. Hull integrity: amber below 80 %, red below 50 %. |
-| **Missions** | Active missions out of 20, and the total reward. |
 
 ![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
 
@@ -94,6 +93,7 @@ Cargo value only appears while docked.
 
 | Tile | What it shows |
 |---|---|
+| **Missions** | Active missions out of 20, and the total reward. Red at 20, the most the game allows. |
 | **Next expiry** | The next mission to expire, with a countdown. It turns red under 1 hour. |
 | **Destinations** | Number of destination systems. It shows `✔ IN SYSTEM` or `✔ HERE` (turn in at this station) when relevant. |
 | **Mission cargo** | Mission cargo and passengers. It warns about wanted passengers and illegal cargo. |

@@ -194,7 +194,7 @@ TILES = [  # (key, label in settings, row)
     ("w_honk", "Discovery scan not done (HONK!)", "Warnings"),
     ("p_footfall", "First footfall available", "Warnings"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (only when damaged)", "Main bar"),
-    ("missions", "Mission counter", "Main bar"),
+    ("missions", "Mission counter", "Missions"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
     ("s_name", "Station, pad, distance", "Station"), ("s_sell", "Sell data here (UC/Vista)", "Station"),
@@ -1317,10 +1317,10 @@ class Plugin:
         if mi and self.settings.get("show_missions", True):
             pal = palette(self.settings.get("mission_accent", "#3fb6ff"), MISSION_BG)
             pal["good"] = "#ffffff"   # positive within the blue row
+            tiles.append(("ROW", pal, "missions"))
             rew = exo_core.fmt_cr(mi["reward"]) if mi["reward"] else ""
             tile("missions", i_clipboard(pal["accent"]), f"{mi['count']}/20", rew,
                  bc=pal["warn"] if mi["count"] >= 20 else None)
-            tiles.append(("ROW", pal, "missions"))
             nx = mi.get("next")
             if nx and nx.get("left") is not None:
                 urgent = nx["left"] < 3600

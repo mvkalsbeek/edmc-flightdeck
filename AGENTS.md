@@ -34,6 +34,7 @@ Settled choices. Do not undo them without being asked; when one changes, change 
 * **Icons in the warnings row:** the warning triangle is for warnings only. A warning about another tile shows that tile's icon: `NO REPAIR` the hull wrench, `NO FUEL` the fuel gauge.
 * **`i_leaf_q` is shared** by the bio total (`est_best`) and the planet's exobio estimate (`p_exobio`): the same quantity (predicted bio value) for the system and for one planet.
 * **Hull tile only when damaged, cargo hold only with cargo on board, bio total only with more than one open bio body**: tiles that would say "nothing to see" stay away.
+* **The mission counter is part of the mission row**, not the main bar: everything about missions in one row (owner's decision).
 * **Unsold total includes unredeemed vouchers** and shows the carto/bio/voucher split stacked next to it: it is what you lose when the ship is destroyed.
 
 ## Layout
