@@ -21,3 +21,4 @@ First public release.
 * Smooth (anti-aliased) icons and slanted row edges, rendered by a small built-in rasterizer and cached.
 * Compact labels; a tile lights up briefly (backlight fade) when its value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.
+* The bar stays centred when it changes width (a tile appearing or disappearing): the window size is set only by FlightDeck and checked again shortly after.

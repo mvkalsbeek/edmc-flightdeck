@@ -220,6 +220,9 @@ class Plugin:
         self.labels_primed = False
         self._rows_anim: dict = {}     # row kind -> {"dir": +1/-1, "t0", "p0", "row", "pal", "set_cy"}
         self._anim_after = None
+        self._geo_check = None   # pending _check_bar
+        self._bar_geo = None     # (w, h, x, y) place_bar asked for
+        self._geo_logged = -1e9
         self._lookups: dict = {}          # system address -> time of the last EDSM request
         self._online_results: list = []   # (address, answer) handed over from the lookup thread
 
@@ -368,7 +371,7 @@ class Plugin:
             self.top.attributes("-alpha", float(self.settings["alpha"]))
             self.cur_alpha = float(self.settings["alpha"])
         self.canvas = tk.Canvas(self.top, bg=TRANSPARENT, highlightthickness=0, bd=0)
-        self.canvas.pack()
+        self.canvas.pack(anchor="nw")
         self.head_family = pick_family(self.root, "Orbitron", ["Bahnschrift", "Segoe UI"])
         self.body_family = pick_family(self.root, "Saira SemiCondensed",
                                        ["Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI"])
@@ -433,6 +436,7 @@ class Plugin:
             self.place_bar()
         elif self.top is not None:
             try:  # panels: drop any fixed size left over from the bar layout
+                self.top.pack_propagate(True)
                 self.top.geometry(f"+{int(self.settings['x'])}+{int(self.settings['y'])}")
                 self.top.wm_geometry("")
                 self.top.geometry(f"+{int(self.settings['x'])}+{int(self.settings['y'])}")
@@ -441,15 +445,43 @@ class Plugin:
 
     def place_bar(self):
         try:
+            self.top.update_idletasks()   # let Tk apply the canvas resize first
             w = int(round(float(self.canvas.cget("width"))))
             h = int(round(float(self.canvas.cget("height"))))
             sw = self.top.winfo_screenwidth()
             x = int((sw - w) / 2 + int(self.settings.get("bar_x_offset", 0)))
+            y = int(self.settings.get("bar_y", 0))
+            # the window size comes only from here, never from the canvas asking for room:
+            # both at once let Windows keep a stale width for the layered window
+            self.top.pack_propagate(False)
             # set the size explicitly too: a layered, override-redirect window does not
             # always shrink with its canvas, which left a narrower bar off-centre
-            self.top.geometry(f"{w}x{h}+{x}+{int(self.settings.get('bar_y', 0))}")
+            self._bar_geo = (w, h, x, y)
+            self.top.geometry(f"{w}x{h}+{x}+{y}")
+            if self._geo_check is None and self.root is not None:
+                self._geo_check = self.root.after(120, self._check_bar)
         except (tk.TclError, ValueError) as e:
-            logger.debug(f"placing the bar failed: {e}")
+            logger.info(f"placing the bar failed: {e}")
+
+    def _check_bar(self):
+        """Windows sometimes keeps the old size or position of the layered window when the bar
+        changes width (e.g. a tile appears): compare with what we asked for and put it right."""
+        self._geo_check = None
+        if self.top is None or not self._bar_geo or self.top.state() == "withdrawn":
+            return
+        try:
+            w, h, x, y = self._bar_geo
+            got = (self.top.winfo_width(), self.top.winfo_height(), self.top.winfo_x(), self.top.winfo_y())
+            if got != (w, h, x, y):
+                now = time.monotonic()
+                if now - self._geo_logged > 60:
+                    self._geo_logged = now
+                    logger.info(f"bar window was {got[0]}x{got[1]}+{got[2]}+{got[3]}, "
+                                f"wanted {w}x{h}+{x}+{y}: placing it again")
+                self.top.wm_geometry(f"{w}x{h}+{x}+{y}")
+                self.top.update_idletasks()
+        except tk.TclError:
+            pass
 
     def render_panels(self):
         import tkinter.font as tkfont
