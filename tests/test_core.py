@@ -253,6 +253,11 @@ def test_vouchers():
     assert c.hud_data(st)["unsold"]["vouchers"] == 70000
     st.journal({"timestamp": fx.ts(61), "event": "Died"})
     assert c.hud_data(st)["unsold"]["vouchers"] == 0
+    # redeemed at Interstellar Factors: Amount is after the broker's 25 % cut, the voucher is gone in full
+    st.journal({"timestamp": fx.ts(62), "event": "Bounty", "TotalReward": 1000})
+    st.journal({"timestamp": fx.ts(63), "event": "RedeemVoucher", "Type": "bounty", "Amount": 750,
+                "BrokerPercentage": 25.0})
+    assert c.hud_data(st)["unsold"]["vouchers"] == 0
 
 
 def test_route_boost_stars():

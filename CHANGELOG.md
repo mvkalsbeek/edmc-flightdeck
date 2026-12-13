@@ -28,3 +28,4 @@ First public release.
 * Development: AGENTS.md reorganised into how to work, rules, decisions (with the reason for each) and reference, and brought up to date; `CLAUDE.md` points Claude-based agents to it.
 * Development: GitHub Actions runs `tools/check.py` on every push and pull request (Python 3.11 and 3.13).
 * The mission counter moved from the main bar to the start of the mission row, so everything about missions is in one row.
+* Fix: vouchers redeemed at an Interstellar Factors no longer leave the broker's cut behind as unredeemed vouchers.

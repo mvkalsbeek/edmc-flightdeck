@@ -922,8 +922,12 @@ class ExoState:
         elif ev == "RedeemVoucher":
             kind = self._VOUCHER_TYPES.get(str(e.get("Type", "")).lower())
             if kind:
+                amount = float(e.get("Amount") or 0)
+                broker = float(e.get("BrokerPercentage") or 0)
+                if 0 < broker < 100:   # Interstellar Factors: Amount is what you got after the broker's cut
+                    amount /= 1 - broker / 100
                 # never below zero: vouchers earned before the oldest journal are unknown
-                self.vouchers[kind] = max(0, self.vouchers.get(kind, 0) - int(e.get("Amount") or 0))
+                self.vouchers[kind] = max(0, self.vouchers.get(kind, 0) - round(amount))
         elif ev == "Died":
             self.vouchers.clear()
         if add and add[1]:
