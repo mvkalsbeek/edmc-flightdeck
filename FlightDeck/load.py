@@ -90,7 +90,7 @@ def glow_level(age: float) -> float:
 
 
 ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row above
-ROW_RANK = {"main": 0, "warnings": 0.5, "station": 1, "planet": 2, "other": 3, "missions": 4}
+ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4, "warnings": 5}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
 EDSM_VALUE = "https://www.edsm.net/api-system-v1/estimated-value"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
@@ -1296,7 +1296,11 @@ class Plugin:
                     small = f"+{sco['rate'] * 60:.1f}T/M"
                 tile("scoop_timer", i_stopwatch(pal["good"]), big, small,
                      bc=pal["good"], sc=pal["good"])
-            if ri.get("last_chance"):
+            # scoop and fuel warnings only matter while flying the ship: not landed, docked, in the SRV or on foot
+            flying = not (self.state.landed or self.state.station is not None)
+            if not flying:
+                pass
+            elif ri.get("last_chance"):
                 warns.append(("alerts", "alert", "SCOOP", "LAST CHANCE", "red"))
             elif ri.get("last_scoopable"):
                 warns.append(("alerts", "alert", "SCOOP", "LAST STAR", "amber"))

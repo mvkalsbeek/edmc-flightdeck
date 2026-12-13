@@ -50,7 +50,7 @@ docs/screenshots/          README images (generated, synthetic data only)
 * Colours per row:
   * main = orange `#ff7100`
   * station = purple `#c59bff` (while docked, or for a targeted station in this system)
-  * warnings = red `#ff3b30`, right under the main bar, only while there is a warning. Collect warnings in `warns` in `render_bar`; tiles there pulse (`pulse=True`, `PULSE_S`) for as long as they are shown
+  * warnings = red `#ff3b30`, always the bottom row (`ROW_RANK`), only while there is a warning. Collect warnings in `warns` in `render_bar`; tiles there pulse (`pulse=True`, `PULSE_S`) for as long as they are shown
   * planet = green `#4fd46a`
   * missions = blue `#3fb6ff`
 
