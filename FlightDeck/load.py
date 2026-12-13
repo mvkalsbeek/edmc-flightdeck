@@ -90,7 +90,7 @@ def glow_level(age: float) -> float:
 
 
 ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row above
-ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4}
+ROW_RANK = {"main": 0, "warnings": 0.5, "station": 1, "planet": 2, "other": 3, "missions": 4}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
 EDSM_VALUE = "https://www.edsm.net/api-system-v1/estimated-value"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
@@ -106,6 +106,9 @@ PANEL_BG = "#0d0905"
 MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
+WARN_ACCENT = "#ff3b30"   # warnings row: red, its tiles keep pulsing
+WARN_BG = "#1f0806"
+PULSE_S = 1.6             # one pulse of a warning's backlight (seconds)
 CARGO_AMBER = "#ffc24a"   # cargo hold 75-90 % full
 FONT_DIR = os.path.join(_here, "fonts")
 _fonts_loaded = False
@@ -172,7 +175,9 @@ TILES = [  # (key, label in settings, row)
     ("bio_list", "Bio bodies (value list)", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
-    ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Main bar"),
+    ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Warnings"),
+    ("w_repair", "No repair here (docked, damaged)", "Warnings"),
+    ("w_refuel", "No refuel here (docked, fuel needed)", "Warnings"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
     ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
@@ -579,7 +584,7 @@ class Plugin:
         now_t = time.monotonic()
         show_glow = self.settings.get("labels_on_change", True)   # key kept for old settings files
 
-        def tile(key, *args, **kw):
+        def tile(key, *args, pulse=False, **kw):
             if key and not enabled.get(key, TILE_DEFAULTS.get(key, True)):
                 return
             glow = 0.0
@@ -594,6 +599,8 @@ class Plugin:
                 changed_at = self.label_seen[key][1]
                 if show_glow and changed_at and now_t - changed_at < GLOW_TOTAL:
                     glow = changed_at   # the tile lights up; _glow_tick animates it
+            if pulse:
+                glow = -1.0   # keeps pulsing as long as the tile is there
             _tile(*args, glow=glow, **kw)
 
         def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None, glow=0.0):
@@ -1072,18 +1079,18 @@ class Plugin:
             hull = sh.get("hull")
             if hull is None:
                 return
-            parts, col = [], None
+            col = None
             if hull < 0.995:
                 col = pal["warn"] if hull < 0.5 else (CARGO_AMBER if hull < 0.8 else None)
-            if sh.get("docked"):
+            if sh.get("docked"):   # docked where you cannot fix what you need: warnings row
                 if hull < 0.995 and not sh.get("repair"):
-                    parts.append("NO REPAIR")
-                if (sh.get("fuel_missing") or 0) >= 0.5 and not sh.get("refuel"):
-                    parts.append("NO FUEL")
-            if hull >= 0.995 and not parts:   # undamaged and nothing to warn about: no tile
+                    warns.append(("w_repair", "wrench", "NO REPAIR", f"HULL {hull * 100:.0f}%", "red"))
+                fm = sh.get("fuel_missing") or 0
+                if fm >= 0.5 and not sh.get("refuel"):
+                    warns.append(("w_refuel", "fuel", "NO FUEL", f"+{fm:.0f}T NEEDED", "red"))
+            if hull >= 0.995:   # undamaged: no tile
                 return
-            tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", " · ".join(parts),
-                 bc=col, sc=pal["warn"] if parts else None)
+            tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", "", bc=col)
 
         def hold_tile():
             hold = hd.get("hold")
@@ -1135,6 +1142,7 @@ class Plugin:
             cv.configure(width=per * 84 + 10, height=rows_n * 64 + 12)
             return
 
+        warns = []   # (key, icon, big, small, severity): shown in their own red row under the main bar
         # ---- unsold on board ----
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
@@ -1258,12 +1266,12 @@ class Plugin:
                 tile("scoop_timer", i_stopwatch(pal["good"]), big, small,
                      bc=pal["good"], sc=pal["good"])
             if ri.get("last_chance"):
-                tile("alerts", i_alert(pal["warn"]), "SCOOP", "LAST CHANCE", bc=pal["warn"], sc=pal["warn"])
+                warns.append(("alerts", "alert", "SCOOP", "LAST CHANCE", "red"))
             elif ri.get("last_scoopable"):
-                tile("alerts", i_alert(pal["accent"]), "SCOOP", "LAST STAR", bc=pal["accent"])
+                warns.append(("alerts", "alert", "SCOOP", "LAST STAR", "amber"))
             elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
                     and ri["need_to_next_scoop"] > fuel:
-                tile("alerts", i_alert(pal["warn"]), "FUEL", "NO SCOOP IN RANGE", bc=pal["warn"], sc=pal["warn"])
+                warns.append(("alerts", "alert", "FUEL", "NO SCOOP IN RANGE", "red"))
             hold_tile()   # after fuel, the scoop timer and fuel warnings
             hull_tile()
         if not ri and hd.get("scoop"):
@@ -1489,6 +1497,15 @@ class Plugin:
                     icon = i_arrow(col, smp["bearing"] - smp["heading"])
                 tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
+        # ---- warnings: own red row right under the main bar, backlight keeps pulsing ----
+        if warns:
+            pal = palette(WARN_ACCENT, WARN_BG)
+            tiles.append(("ROW", pal, "warnings"))
+            for key, icon_name, big, small, sev in warns:
+                col = CARGO_AMBER if sev == "amber" else "#ff6a60"
+                icon_w = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c)}[icon_name](col)
+                tile(key, icon_w, big, small, bc=col, sc=col, pulse=True)
+            pal = main_pal
         if not tiles:
             tile(None, i_star("", None), "—", "WAITING FOR JOURNAL")
 
@@ -1579,12 +1596,12 @@ class Plugin:
                 cy = ycy
                 set_row_cy(ycy)
                 g = gaps[ri_]
-                if glow > 0:
+                if glow:
                     # backlight: a soft light in the row colour fades in behind the tile and out again.
                     # Only its two images change per frame (_glow_tick), the bar is not redrawn.
                     gl = {"t0": glow, "x": int(x - g / 2), "y": y0 + 1, "w": int(w + g), "h": H - 3,
                           "rp": rp, "icon": None}
-                    gl["lvl"] = self._glow_step(time.monotonic() - glow)
+                    gl["lvl"] = self._glow_step(time.monotonic() - glow, glow < 0)
                     gl["item"] = cv.create_image(gl["x"], gl["y"], image=self._glow_image(gl, gl["lvl"]),
                                                  anchor="nw")
                     self._glow = gl
@@ -1618,7 +1635,10 @@ class Plugin:
         self.dirty = False
 
     @staticmethod
-    def _glow_step(age):
+    def _glow_step(age, pulse=False):
+        if pulse:   # warnings: a slow, endless pulse; the phase follows the clock so re-renders do not jump
+            ph = (time.monotonic() % PULSE_S) / PULSE_S
+            return round((0.25 + 0.75 * (0.5 - 0.5 * math.cos(2 * math.pi * ph))) * GLOW_STEPS)
         return round(glow_level(age) * GLOW_STEPS)
 
     def _glow_rows(self, gl, lvl):
@@ -1675,8 +1695,9 @@ class Plugin:
         alive = []
         try:
             for gl in self._glowing:
+                pulse = gl["t0"] < 0
                 age = now - gl["t0"]
-                lvl = 0 if age >= GLOW_TOTAL else self._glow_step(age)
+                lvl = self._glow_step(age, True) if pulse else (0 if age >= GLOW_TOTAL else self._glow_step(age))
                 if lvl != gl["lvl"]:
                     gl["lvl"] = lvl
                     self.canvas.itemconfigure(gl["item"], image=self._glow_image(gl, lvl))
@@ -1685,7 +1706,7 @@ class Plugin:
                         layer = self.__dict__.get("_layer_cache", {}).get(lk)
                         if layer:
                             self.canvas.itemconfigure(item, image=self._icon_on_glow(lk, layer[0], ox, oy, gl, lvl))
-                if age < GLOW_TOTAL:
+                if pulse or age < GLOW_TOTAL:
                     alive.append(gl)
         except tk.TclError:
             alive = []
@@ -1959,16 +1980,19 @@ def plugin_prefs(parent, cmdr, is_beta):
     tf.grid(row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 0))
     r += 1
     tiles_cfg = s.get("tiles", {})
-    for col, group in enumerate(("Main bar", "Station", "Planet", "Missions")):
-        Lbl(tf, text=f"Tiles: {group}").grid(row=0, column=col, sticky="w", padx=(0, 18))
-        rr = 1
-        for key, label, grp in TILES:
-            if grp != group:
-                continue
-            v = tk.BooleanVar(value=tiles_cfg.get(key, TILE_DEFAULTS.get(key, True)))
-            P.vars["tile:" + key] = v
-            Chk(tf, text=label, variable=v).grid(row=rr, column=col, sticky="w", padx=(0, 18))
+    for col, groups in enumerate((("Main bar",), ("Station",), ("Planet",), ("Missions", "Warnings"))):
+        rr = 0
+        for group in groups:
+            Lbl(tf, text=f"Tiles: {group}").grid(row=rr, column=col, sticky="w", padx=(0, 18),
+                                                 pady=(8 if rr else 0, 0))
             rr += 1
+            for key, label, grp in TILES:
+                if grp != group:
+                    continue
+                v = tk.BooleanVar(value=tiles_cfg.get(key, TILE_DEFAULTS.get(key, True)))
+                P.vars["tile:" + key] = v
+                Chk(tf, text=label, variable=v).grid(row=rr, column=col, sticky="w", padx=(0, 18))
+                rr += 1
     Lbl(frame, text="Tip: run Elite in Borderless or Windowed mode to see the overlay.").grid(
         row=r, column=0, columnspan=2, sticky="w", padx=10, pady=(8, 0))
     return frame

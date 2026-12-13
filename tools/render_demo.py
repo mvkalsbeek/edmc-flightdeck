@@ -133,7 +133,7 @@ def shoot_icons():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     shoot("system", 60)
-    shoot("scoop", 60)
+    shoot("scoop", 115, rows={"warnings": "row-warnings.png"})
     shoot("full", 175, rows={"main": "row-main.png", "planet": "row-planet.png", "missions": "row-missions.png"})
     shoot("docked", 175, rows={"station": "row-station.png"})
     shoot("target", 120, rows={"station": "row-station-target.png"})
