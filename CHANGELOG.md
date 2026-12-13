@@ -8,7 +8,7 @@ First public release.
 * Exploration: unsold data and unredeemed vouchers on board, star and scoopability, bodies scanned, first discoveries, system value (right next to the value on board), bio signals, the predicted bio value of the whole system and a list of bio bodies sorted by predicted value.
 * Ship status in the main bar (keeps showing your ship, also in the SRV or on foot): cargo hold gauge next to fuel (amber from 75 %, red from 90 %) and hull, with repair/refuel warnings while docked.
 * Optional EDSM estimate of the whole system's value (shown as `FSS` and `MAP`).
-* Warnings in their own red row at the bottom of the bar, with a pulsing backlight: last chance to scoop and no scoop in range (only while flying the ship), no repair/refuel at this station, and (in blue) first footfall still available.
+* Warnings in their own dark grey row at the bottom of the bar, each with a backlight pulsing in its own colour: last chance to scoop and no scoop in range (only while flying the ship), no repair/refuel at this station, and (in blue) first footfall still available.
 * Route: jumps and light years left, fuel needed (fitted on your own jumps), last-chance-to-scoop warning, scoop timer, optional neutron/white dwarf counter.
 * Exobiology: species prediction per body, sample pips, value in progress, sample distance and compass.
 * Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration.

@@ -37,10 +37,10 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 
 ![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
 
-### Warnings row (red, only when something needs your attention)
+### Warnings row (dark grey, only when something needs your attention)
 ![Warnings row](docs/screenshots/row-warnings.png)
 
-Always the bottom row. It slides out when a warning comes up, and the light behind each warning keeps pulsing so you do not miss it.
+Always the bottom row. It slides out when a warning comes up. The row itself is a neutral dark grey, like a dashboard; the light behind each warning keeps pulsing in the warning's own colour (red, amber or blue) so you do not miss it.
 
 | Tile | What it shows |
 |---|---|

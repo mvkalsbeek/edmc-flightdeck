@@ -106,9 +106,9 @@ PANEL_BG = "#0d0905"
 MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
-WARN_ACCENT = "#ff3b30"   # warnings row: red, its tiles keep pulsing
+WARN_ACCENT = "#8a9099"   # warnings row: neutral dashboard grey; the warnings themselves glow in their colour
 FOOTFALL_BLUE = "#5ec8ff"   # good news in the warnings row (first footfall): HUD blue, like "good" elsewhere
-WARN_BG = "#1f0806"
+WARN_BG = "#0b0c0e"
 WARN_TEXT = "#ff6a60"
 PULSE_S = 1.6             # one pulse of a warning's backlight (seconds)
 CARGO_AMBER = "#ffc24a"   # cargo hold 75-90 % full
@@ -1537,7 +1537,7 @@ class Plugin:
                     icon = i_arrow(col, smp["bearing"] - smp["heading"])
                 tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
-        # ---- warnings: own red row at the bottom, backlight keeps pulsing ----
+        # ---- warnings: own grey row at the bottom, each warning's backlight keeps pulsing ----
         if warns:
             pal = palette(WARN_ACCENT, WARN_BG)
             tiles.append(("ROW", pal, "warnings"))
@@ -1640,8 +1640,8 @@ class Plugin:
                 if glow:
                     # backlight: a soft light in the row colour fades in behind the tile and out again.
                     # Only its two images change per frame (_glow_tick), the bar is not redrawn.
-                    # a warning that is not red (amber, first footfall green) glows in its own colour
-                    grp = dict(rp, accent=bc) if glow < 0 and bc != WARN_TEXT else rp
+                    # a warning glows in its own colour (red, amber, blue), the row itself stays grey
+                    grp = dict(rp, accent=bc) if glow < 0 else rp
                     gl = {"t0": glow, "x": int(x - g / 2), "y": y0 + 1, "w": int(w + g), "h": H - 3,
                           "rp": grp, "icon": None}
                     gl["lvl"] = self._glow_step(time.monotonic() - glow, glow < 0)
