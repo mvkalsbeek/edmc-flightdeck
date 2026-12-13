@@ -154,8 +154,8 @@ def pick_family(root, wanted, fallbacks):
 TILES = [  # (key, label in settings, row)
     ("unsold", "Unsold data (CR)", "Main bar"), ("star", "Star / scoopable", "Main bar"),
     ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
-    ("bio", "Bio signals", "Main bar"), ("bio_list", "Bio bodies (value list)", "Main bar"),
-    ("est_best", "Best bio estimate", "Main bar"),
+    ("bio", "Bio signals", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
+    ("bio_list", "Bio bodies (value list)", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
@@ -1060,6 +1060,11 @@ class Plugin:
             if sy["bio_signals"]:
                 tile("bio", i_leaf(BIO), str(sy["bio_signals"]), f"{sy['bio_bodies']}×" if sy["bio_bodies"] > 1 else "",
                      bc=BIO)
+            bb = sy.get("best_bio")
+            if bb and bb["hi"] > 0:
+                rng = exo_core.fmt_range(bb["lo"], bb["hi"])
+                tile("est_best", i_leaf_q(BIO), "≈" + rng, bb["name"].upper()[:8],
+                     bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
             bl = sy.get("bio_list") or []
             if bl:
                 # chips: body code on top, predicted value below, one dot per bio signal
@@ -1086,11 +1091,6 @@ class Plugin:
                         cv.create_text(x + len(chips) * chip_w, cy, text=f"+{rest}", anchor="w", font=f_code,
                                        fill=P_["dim"])
                 tile("bio_list", None, None, None, custom=draw_bio_list, cw=cw_b)
-            bb = sy.get("best_bio")
-            if bb and bb["hi"] > 0:
-                rng = exo_core.fmt_range(bb["lo"], bb["hi"])
-                tile("est_best", i_leaf_q(BIO), "≈" + rng, bb["name"].upper()[:8],
-                     bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
             small = ""
             ev_ = sy.get("edsm_value")
             if ev_ and ev_["map"] > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies; FSS/MAP marks it
