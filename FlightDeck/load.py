@@ -586,8 +586,10 @@ class Plugin:
                 elif prev[0] != big:
                     self.label_seen[key] = (big, now_t)
                 changed_at = self.label_seen[key][1]
-                if show_glow and changed_at:
+                if show_glow and changed_at and now_t - changed_at < GLOW_IN + GLOW_HOLD + GLOW_OUT:
                     glow = glow_level(now_t - changed_at)
+                    # keep rendering frames until the glow is over; the first frame (age 0) has level 0
+                    self._schedule_anim()
             _tile(*args, glow=glow, **kw)
 
         def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None, glow=0.0):
