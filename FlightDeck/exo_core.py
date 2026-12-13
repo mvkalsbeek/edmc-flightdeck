@@ -219,6 +219,9 @@ def max_pad(st: dict) -> str | None:
     return "L"
 
 
+UC_MIN_DIST_LY = 20.0   # Universal Cartographics does not buy data from systems closer than this
+
+
 def edsm_value(data) -> dict | None:
     """EDSM's estimated system value: {"fss": scanned only, "map": with all bodies mapped}."""
     if not isinstance(data, dict):
@@ -454,6 +457,7 @@ class ExoState:
         # unsold data on board
         self.unsold_carto: dict[tuple, int] = {}   # (systemaddress, bodyid) -> value
         self.sys_names: dict[int, str] = {}
+        self.sys_pos: dict[int, tuple] = {}   # system address -> StarPos (ly)
         self.unsold_bio: list[tuple[str, int]] = []  # (species, value)
         self.last_sale = None  # (sale type, amount) for tests/insight
         # missions
@@ -564,6 +568,8 @@ class ExoState:
 
         if ev in ("FSDJump", "Location", "CarrierJump") and e.get("SystemAddress"):
             self.sys_names[e["SystemAddress"]] = e.get("StarSystem", "")
+            if isinstance(e.get("StarPos"), list) and len(e["StarPos"]) == 3:
+                self.sys_pos[e["SystemAddress"]] = tuple(float(v) for v in e["StarPos"])
         if ev == "Died":
             self.unsold_carto.clear()
             self.unsold_bio.clear()
@@ -889,6 +895,20 @@ class ExoState:
                         "demand_bracket": int(it.get("DemandBracket") or 0)}
         self.market = {"market_id": data.get("MarketID"), "items": items}
 
+    def carto_too_close(self) -> int:
+        """Unsold cartographic data that Universal Cartographics here will not buy: data from systems
+        within 20 ly of the current system (the current system included)."""
+        here = self.sys_pos.get(self.address)
+        total = 0
+        for (addr, _), v in self.unsold_carto.items():
+            if addr == self.address:
+                total += v
+                continue
+            pos = self.sys_pos.get(addr)
+            if here and pos and sum((a - b) ** 2 for a, b in zip(here, pos)) < UC_MIN_DIST_LY ** 2:
+                total += v
+        return total
+
     def ship_info(self) -> dict:
         """Hull, and while docked whether this station can repair and refuel."""
         d = {"hull": self.hull, "docked": self.station is not None, "repair": False, "refuel": False,
@@ -929,7 +949,8 @@ class ExoState:
             "factors": "facilitator" in sv, "blackmarket": "blackmarket" in sv,
             "market": "commodities" in sv,
         }
-        carto = sum(self.unsold_carto.values())
+        carto_near = self.carto_too_close()
+        carto = sum(self.unsold_carto.values()) - carto_near   # what UC here would buy
         bio = sum(v for _, v in self.unsold_bio)
         fuel_missing = None
         if self.tank and self.fuel_main is not None:
@@ -955,7 +976,7 @@ class ExoState:
             "has": has, "faction": st["faction"], "faction_state": st["faction_state"],
             "government": st["government"], "allegiance": st["allegiance"], "economy": st["economy"],
             "pads": st["pads"],
-            "carto": carto, "bio": bio, "bio_n": len(self.unsold_bio),
+            "carto": carto, "carto_near": carto_near, "bio": bio, "bio_n": len(self.unsold_bio),
             "sell_here": (carto if has["uc"] else 0) + (bio if has["vg"] else 0),
             "hull": self.hull, "fuel_missing": fuel_missing, "cargo": cargo,
             "hold": self.hold(),

@@ -56,7 +56,7 @@ Cargo value only appears while docked.
 | Tile | What it shows |
 |---|---|
 | **Station** | Station name, your landing pad (or the largest pad, for a target) and the distance from the star. |
-| **Sell here** | How much of your unsold data you can sell at this station, Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
+| **Sell here** | How much of your unsold data you can sell at this station (Universal Cartographics does not buy data from systems within 20 ly, so that is left out), Red `NO UC` / `NO VISTA` means you carry data that this station cannot buy. |
 | **Services** | Universal Cartographics, Vista Genomics, refuel, repair, rearm, shipyard, outfitting, material trader, technology broker, interstellar factors and black market. Services the station has are lit. |
 | **Faction** | Controlling faction, allegiance and faction state. The icon shows the allegiance: star = Federation, crown = Empire, linked nodes = Alliance, open ring = Independent, square = other. These are FlightDeck's own symbols, not the game's logos. |
 | **Cargo value** | Value of your non-mission cargo at this market, tonnes sellable, and tonnes without demand (`✖`). Appears after you open the commodity market. |

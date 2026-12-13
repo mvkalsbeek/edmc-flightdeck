@@ -138,7 +138,14 @@ def test_station_row():
     si = st.station_info()
     assert si["name"] == "Demo Station" and si["pad"] == 7
     assert si["has"]["uc"] and si["has"]["vg"] and not si["has"]["mattrader"]
-    assert si["sell_here"] == si["carto"] + si["bio"] > 0
+    # all cartographic data is from this system: UC here will not buy it (20 ly rule)
+    assert si["carto"] == 0 and si["carto_near"] > 0 and si["sell_here"] == si["bio"]
+    st.unsold_carto[(4242, 1)] = 1000          # a far away system
+    st.sys_pos[4242] = (500.0, 0.0, 0.0)
+    st.unsold_carto[(4343, 1)] = 700           # 12 ly away: too close
+    st.sys_pos[4343] = (12.0, 0.0, 0.0)
+    si = st.station_info()
+    assert si["carto"] == 1000 and si["sell_here"] == 1000 + si["bio"]
     assert abs(si["hull"] - 0.87) < 1e-9 and round(si["fuel_missing"]) == 11
     assert si["hold"] == (23, 32)   # from the Cargo inventory (8 mission + 15 other)
     cg = si["cargo"]  # mission cargo (gold) is excluded
