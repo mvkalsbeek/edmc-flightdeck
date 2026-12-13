@@ -76,7 +76,7 @@ docs/screenshots/          README images (generated, synthetic data only)
 python -m pytest -q          # or: python tests/test_core.py
 ```
 * Add a test in `tests/test_core.py` for every behaviour change in `exo_core.py`. Build the events you need in `fixtures.py`.
-* To check rendering, run `xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py`. It needs `python3-tk`, ImageMagick and the fonts installed in `~/.fonts`. Then look at the PNGs in `docs/screenshots/`.
+* To check rendering, run `xvfb-run -a -s "-screen 0 1600x1200x24" python3 tools/render_demo.py`. It needs `python3-tk`, ImageMagick and the fonts installed in `~/.fonts`. Then look at the PNGs in `docs/screenshots/`.
 * To test against a real journal locally, point `exo_core.replay_file()` at your own files. Do not copy them into the repo.
 
 ## Definition of done (every change)
@@ -84,7 +84,7 @@ Do all of these before you call a change finished:
 
 1. Run the tests (`python tests/test_core.py`) and `python -m flake8`. Both must be clean. Add a test for new logic in `exo_core.py`.
 2. Update `README.md` in the same change: the tile table of the affected row, the short-label legend, and the settings list when settings change. Every row keeps a screenshot followed by its tile table.
-3. Regenerate the screenshots with `tools/render_demo.py` when anything visible changes, and look at them. Extend `tests/fixtures.py` (synthetic data only) if a new tile does not show up in the demo.
+3. Regenerate the screenshots with `tools/render_demo.py` when anything visible changes (bars, rows, icon sheet and the settings page), and look at them. Extend `tests/fixtures.py` (synthetic data only) if a new tile does not show up in the demo.
 4. Add a line to `CHANGELOG.md` under an "Unreleased" heading (or the version being prepared).
 5. Commit and push to `main`. When preparing a release, bump `VERSION` in `load.py` (semver), build the zip with `git archive --format=zip -o FlightDeck-X.Y.Z.zip HEAD FlightDeck`, and update `pluginVer`, `pluginHash`, `pluginVT` and `pluginLastUpdate` in the registry entry.
 

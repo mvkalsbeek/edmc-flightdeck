@@ -12,15 +12,17 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 Each topic gets its own row. Rows only appear when they are relevant: they slide out from behind the row above and fold back behind it when they are no longer needed. Every tile can be switched off. The bar is designed to be read like the game's own HUD: icons, numbers and colour first, with short labels only where an icon is not enough. Icons and the slanted row edges are drawn anti-aliased, so they stay smooth at any size.
 
-Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, estimate · `CAL?` local time not calibrated yet.
+Short labels: `→9.5M` value after mapping · `TOTAL` bio value of the whole system · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, estimate · `CAL?` local time not calibrated yet.
 
 ### Main bar (orange)
+The system you are in, your route, and everything about your own ship.
+
 ![Main bar](docs/screenshots/row-main.png)
 
 | Tile | What it shows |
 |---|---|
 | **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Next to it the split, stacked: carto, bio and (only when you have them) vouchers. Exobiology is exact. Cartographics is a conservative estimate. |
-| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. |
+| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. Notable bodies follow after a `·` (`ELW`, `WW`, `AW`, `TF`). |
 | **Star** | Star class with its colour, and a blue ring if you can scoop it. |
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
@@ -29,9 +31,9 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
-| **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
+| **Fuel** | Fuel gauge of your ship and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. In the SRV and on foot it keeps showing your ship's tank. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
-| **Cargo hold** | Gauge of how full your cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
+| **Cargo hold** | Gauge of how full your ship's cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
 | **Hull** | Only shown when the hull is damaged. Hull integrity: amber below 80 %, red below 50 %. |
 | **Missions** | Active missions out of 20, and the total reward. |
 
@@ -40,7 +42,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 ### Warnings row (dark grey, only when something needs your attention)
 ![Warnings row](docs/screenshots/row-warnings.png)
 
-Always the bottom row. It slides out when a warning comes up. The row itself is a neutral dark grey, like a dashboard; the light behind each warning keeps pulsing in the warning's own colour (red, amber or blue) so you do not miss it.
+Always the bottom row, under the mission row too. It slides out when a warning comes up. The row itself is a neutral dark grey, like a dashboard; the light behind each warning keeps pulsing in the warning's own colour (red, amber or blue) so you do not miss it.
 
 | Tile | What it shows |
 |---|---|
@@ -86,7 +88,7 @@ Cargo value only appears while docked.
 | **Exobio** | Exobiology value collected so far, the value still in progress and the estimate for the rest. |
 | **Sample distance** | Distance to your previous sample of the current species against the genus' minimum colony distance, with a compass arrow pointing to that sample. |
 
-### Mission row (blue, only with active missions, always at the bottom)
+### Mission row (blue, only with active missions, below the other rows)
 ![Mission row](docs/screenshots/row-missions.png)
 
 | Tile | What it shows |
@@ -98,6 +100,8 @@ Cargo value only appears while docked.
 
 ### Species prediction
 For planets with bio signals, the plugin predicts which species can grow there. It uses atmosphere, temperature, gravity, body type and volcanism. If you have done a DSS, it only uses the genera that the DSS found. The prediction is a value **range** that tells you whether landing is worth it. The rules are approximate.
+
+Vista Genomics pays for every species on every body. The same species on another planet pays the full value again, even in the same system, so FlightDeck counts every body in full. Only the same species twice on one body does not count.
 
 ## Installation
 
@@ -148,7 +152,7 @@ See [AGENTS.md](AGENTS.md) for the architecture, conventions and how to test.
 ```bash
 python -m pytest -q                 # or: python tests/test_core.py
 python -m flake8                    # style check (settings in setup.cfg)
-xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py   # regenerate screenshots
+xvfb-run -a -s "-screen 0 1600x1200x24" python3 tools/render_demo.py   # regenerate screenshots
 ```
 
 ## License

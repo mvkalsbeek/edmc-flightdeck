@@ -1,9 +1,9 @@
 """Render README screenshots from synthetic data (no real journal needed).
 
-Linux:   xvfb-run -a -s "-screen 0 1600x900x24" python3 tools/render_demo.py
+Linux:   xvfb-run -a -s "-screen 0 1600x1200x24" python3 tools/render_demo.py
 Needs:   python3-tk, ImageMagick (`import`), and the fonts from FlightDeck/fonts
          installed for the X server (e.g. copy them to ~/.fonts and run fc-cache).
-Writes:  docs/screenshots/*.png
+Writes:  docs/screenshots/*.png (bars, rows, icon sheet, settings page)
 """
 from __future__ import annotations
 
@@ -130,6 +130,27 @@ def shoot_icons():
     print("wrote", path)
 
 
+def shoot_settings():
+    """The plugin's settings page as EDMC shows it (docs/screenshots/settings.png)."""
+    fresh_plugin()
+    root = tk.Tk()
+    root.geometry("+0+0")
+    frame = load.plugin_prefs(root, "", False)
+    frame.pack(anchor="nw")
+    path = os.path.join(OUT, "settings.png")
+
+    def done():
+        root.update()
+        w, h = frame.winfo_reqwidth(), frame.winfo_reqheight()
+        subprocess.run(["import", "-window", "root", "-crop", f"{w}x{h}+{root.winfo_rootx()}+{root.winfo_rooty()}",
+                        "+repage", path], check=True)
+        root.destroy()
+
+    root.after(800, done)
+    root.mainloop()
+    print("wrote", path)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     shoot("system", 60)
@@ -138,3 +159,4 @@ if __name__ == "__main__":
     shoot("docked", 175, rows={"station": "row-station.png"})
     shoot("target", 120, rows={"station": "row-station-target.png"})
     shoot_icons()
+    shoot_settings()

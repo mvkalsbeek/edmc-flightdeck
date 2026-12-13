@@ -182,7 +182,7 @@ TILES = [  # (key, label in settings, row)
     ("w_repair", "No repair here (docked, damaged)", "Warnings"),
     ("w_refuel", "No refuel here (docked, fuel needed)", "Warnings"),
     ("p_footfall", "First footfall available", "Warnings"),
-    ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
+    ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (only when damaged)", "Main bar"),
     ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
