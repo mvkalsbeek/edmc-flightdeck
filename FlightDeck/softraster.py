@@ -144,19 +144,22 @@ def _shape(op):
 
 
 def glow_field(width: int, height: int, bg: str, color: str, strength: float) -> list:
-    """A soft elliptical light: `color` mixed into `bg` by up to `strength` in the middle, fading
-    smoothly to pure `bg` at the edges. Returns rows of (r, g, b) tuples, usable as render(bg=...)."""
+    """A soft light behind a tile: `color` mixed into `bg` by `strength` inside a rounded rectangle,
+    fading out smoothly (feathered) towards the edges. Returns rows of (r, g, b) tuples."""
     b, c = hex_rgb(bg), hex_rgb(color)
-    rx, ry = width / 2.0, height / 2.0
+    feather = max(4.0, min(width, height) * 0.32)   # width of the soft edge
+    radius = feather * 0.6                           # rounded corners of the lit core
+    hx, hy = width / 2.0 - feather, height / 2.0 - feather   # half size of the lit core
     rows = []
     for yy in range(height):
-        dy = (yy + 0.5 - ry) / ry
+        qy = abs(yy + 0.5 - height / 2.0) - (hy - radius)
         row = []
         for xx in range(width):
-            dx = (xx + 0.5 - rx) / rx
-            d = math.sqrt(dx * dx + dy * dy)
-            t = max(0.0, 1.0 - d)
-            a = strength * t * t * (3 - 2 * t)          # smooth, feathered falloff
+            qx = abs(xx + 0.5 - width / 2.0) - (hx - radius)
+            # signed distance to a rounded rectangle (<= 0 inside the lit core)
+            d = math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - radius
+            t = 1.0 if d <= 0 else max(0.0, 1.0 - d / feather)
+            a = strength * t * t * (3 - 2 * t)          # smooth, feathered edge
             row.append((b[0] + (c[0] - b[0]) * a, b[1] + (c[1] - b[1]) * a, b[2] + (c[2] - b[2]) * a))
         rows.append(row)
     return rows

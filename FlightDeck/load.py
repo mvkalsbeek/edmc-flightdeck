@@ -70,8 +70,8 @@ DEFAULTS = {
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
     "labels_on_change": True,    # backlight a tile for a moment when its value changes (old key name)
 }
-GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.3, 0.6, 1.6   # backlight of a tile whose value changed (seconds)
-GLOW_MAX = 0.45                                 # how far the backlight mixes the row colour into the background
+GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.3, 1.4, 1.8   # backlight of a tile whose value changed (seconds)
+GLOW_MAX = 0.55                                 # how far the backlight mixes the row colour into the background
 
 
 def glow_level(age: float) -> float:
