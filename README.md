@@ -2,7 +2,7 @@
 
 An [EDMarketConnector](https://github.com/EDCD/EDMarketConnector) (EDMC) plugin for **Elite Dangerous: Odyssey** that shows a compact, HUD-styled dashboard bar at the top centre of your screen. It covers exploration, exobiology, routes and fuel, stations, missions, and the planet you are on.
 
-![Full dashboard: main bar, planet row and mission row](docs/screenshots/bar-full.png)
+![Full dashboard: main bar, planet row, mission row and warnings row](docs/screenshots/bar-full.png)
 
 *All screenshots are rendered from synthetic test data (`tools/render_demo.py`).*
 
@@ -40,7 +40,7 @@ The system you are in, your route, and everything about your own ship.
 ![Scooping at the last scoopable star of a route](docs/screenshots/bar-scoop.png)
 
 ### Warnings row (dark grey, only when something needs your attention)
-![Warnings row](docs/screenshots/row-warnings.png)
+![Warnings row: last chance to scoop](docs/screenshots/row-warnings.png) ![Warnings row: first footfall](docs/screenshots/row-warnings-footfall.png)
 
 Always the bottom row, under the mission row too. It slides out when a warning comes up. The row itself is a neutral dark grey, like a dashboard; the light behind each warning keeps pulsing in the warning's own colour (red, amber or blue) so you do not miss it.
 
