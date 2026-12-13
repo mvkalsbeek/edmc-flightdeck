@@ -68,23 +68,34 @@ DEFAULTS = {
     "only_when_game_focused": True,
     "hide_on_maps": True,
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
-    "labels_on_change": True,    # show the full label for a few seconds when a value changes
+    "labels_on_change": True,    # backlight a tile for a moment when its value changes (old key name)
 }
-LABEL_SECONDS = 4
+GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.3, 0.6, 1.6   # backlight of a tile whose value changed (seconds)
+GLOW_MAX = 0.32                                 # how far the backlight mixes the row colour into the background
+
+
+def glow_level(age: float) -> float:
+    """Backlight intensity 0..1 for a tile whose value changed `age` seconds ago (fade in, hold, fade out)."""
+    if age < 0:
+        return 0.0
+    if age < GLOW_IN:
+        return age / GLOW_IN
+    age -= GLOW_IN + GLOW_HOLD
+    if age < 0:
+        return 1.0
+    return max(0.0, 1.0 - age / GLOW_OUT)
+
+
 ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row above
 ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
 EDSM_VALUE = "https://www.edsm.net/api-system-v1/estimated-value"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
 COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
-# full labels, shown briefly when a tile's value changes
-LONG_LABELS = {
-    "unsold": "UNSOLD DATA", "star": "STAR", "bodies": "BODIES SCANNED", "firstdisc": "FIRST DISCOVERIES",
-    "bio": "BIO SIGNALS", "est_best": "BEST BIO BODY", "value": "SYSTEM VALUE", "route": "JUMPS LEFT",
-    "boost": "BOOST STARS", "fuel": "FUEL", "missions": "MISSIONS", "m_dest": "DESTINATIONS",
-    "m_cargo": "MISSION CARGO", "s_sell": "SELL HERE", "hull": "HULL", "s_cargo": "CARGO VALUE", "cargo": "CARGO",
-    "p_gravity": "GRAVITY", "p_temp": "TEMPERATURE", "p_day": "SOLAR DAY",
-    "p_exobio": "EXOBIOLOGY",
+# tiles that light up briefly when their value changes (not clocks and timers, which change all the time)
+GLOW_KEYS = {
+    "unsold", "star", "bodies", "firstdisc", "bio", "est_best", "value", "route", "boost", "fuel", "missions",
+    "m_dest", "m_cargo", "s_sell", "hull", "s_cargo", "cargo", "p_gravity", "p_temp", "p_day", "p_exobio",
 }
 
 TRANSPARENT = "#010203"
@@ -194,7 +205,7 @@ class Plugin:
         self.plugin_dir = _here
         self.hardpoints = False
         self.label_seen: dict[str, tuple] = {}   # tile key -> (value, time it changed)
-        self.label_until = 0.0                   # re-render when the last highlight ends
+        self._glow_bg = None                     # background colour for icons drawn on a lit-up tile
         self.cur_alpha = None
         self.labels_primed = False
         self._rows_anim: dict = {}     # row kind -> {"dir": +1/-1, "t0", "p0", "row", "pal", "set_cy"}
@@ -560,28 +571,27 @@ class Plugin:
         enabled = self.settings.get("tiles", {})
 
         now_t = time.monotonic()
-        show_labels = self.settings.get("labels_on_change", True)
+        show_glow = self.settings.get("labels_on_change", True)   # key kept for old settings files
 
         def tile(key, *args, **kw):
             if key and not enabled.get(key, TILE_DEFAULTS.get(key, True)):
                 return
-            if key in LONG_LABELS and len(args) >= 3 and args[1] is not None:
+            glow = 0.0
+            if key in GLOW_KEYS and len(args) >= 2 and args[1] is not None:
                 big = args[1]
                 prev = self.label_seen.get(key)
                 if prev is None:
-                    # a tile that appears later also gets its label; not on the first render
+                    # a tile that appears later also lights up; not on the first render
                     self.label_seen[key] = (big, now_t if self.labels_primed else 0.0)
                 elif prev[0] != big:
                     self.label_seen[key] = (big, now_t)
                 changed_at = self.label_seen[key][1]
-                if show_labels and changed_at and now_t - changed_at < LABEL_SECONDS:
-                    small = args[2] or ""
-                    args = (args[0], big, LONG_LABELS[key] + (" · " + small if small else "")) + tuple(args[3:])
-                    self.label_until = max(self.label_until, changed_at + LABEL_SECONDS)
-            _tile(*args, **kw)
+                if show_glow and changed_at:
+                    glow = glow_level(now_t - changed_at)
+            _tile(*args, glow=glow, **kw)
 
-        def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None):
-            tiles.append((icon, big, small, bc or pal["title"], sc or pal["dim"], custom, cw, bf or f_big))
+        def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None, glow=0.0):
+            tiles.append((icon, big, small, bc or pal["title"], sc or pal["dim"], custom, cw, bf or f_big, glow))
 
         # ---- icons ----
         # FlightDeck icon language (see AGENTS.md): every icon sits in an ic x ic box on a 12-unit grid
@@ -647,9 +657,10 @@ class Plugin:
 
         def soft(key, body):
             """Wrap an icon body: render it once (anti-aliased) per key, then place the cached image."""
-            bg = pal["bg"]
+            bg0 = pal["bg"]
 
             def f(x):
+                bg = self._glow_bg or bg0   # behind a lit-up tile the icon is rendered on the glow colour
                 k = (key, ic, bg)
                 hit = cache.get(k)
                 if hit is None:
@@ -1471,7 +1482,7 @@ class Plugin:
         self.row_boxes = []   # (kind, x, y, w, h) per drawn row, for screenshots/tests
 
         def tw(t):
-            icon, big, small, bc, scol, custom, cw, bf = t
+            icon, big, small, bc, scol, custom, cw, bf, _glow = t
             return cw if custom else ic + 6 + max(bf.measure(big), f_small.measure(small) if small else 0)
 
         row_w = [pad * 2 + 24 + sum(tw(t) for t in r) + gap * (len(r) - 1) for r in rows]
@@ -1525,15 +1536,24 @@ class Plugin:
                 cv.create_rectangle(W // 2 - 40, y0 + H - 3, W // 2 + 40, y0 + H - 1, fill=rp["accent"], outline="")
             x = x0 + pad + 12
             for i, t in enumerate(r):
-                icon, big, small, bc, scol, custom, cw, bf = t
+                icon, big, small, bc, scol, custom, cw, bf, glow = t
                 w = tw(t)
                 # draw functions use cy; shift it temporarily per row
                 cy = ycy
                 set_row_cy(ycy)
+                g = gaps[ri_]
+                if glow > 0:
+                    # backlight: the row colour fades in behind the tile and out again
+                    lvl = round(glow * 8) / 8
+                    gbg = _mix(rp["bg"], rp["accent"], GLOW_MAX * lvl)
+                    cv.create_rectangle(x - g / 2 + 1, y0 + 3, x + w + g / 2 - 1, y0 + H - 4, fill=gbg, outline="")
+                    self._glow_bg = gbg
+                    self._schedule_anim()   # keep rendering until the glow has faded out
                 if custom:
                     custom(x)
                 else:
                     icon(x)
+                    self._glow_bg = None
                     tx = x + ic + 6
                     if small:
                         cv.create_text(tx, cy - 1, text=big, anchor="sw", font=bf, fill=bc)
@@ -1643,9 +1663,6 @@ class Plugin:
                         self.state.set_online_stations(addr, data)
                     else:
                         self.state.set_edsm_value(addr, data)
-                    self.dirty = True
-                if self.label_until and time.monotonic() >= self.label_until:
-                    self.label_until = 0.0
                     self.dirty = True
                 want = float(self.settings["alpha"])
                 if self.settings.get("combat_mode") == "dim" and self.hardpoints:
@@ -1795,7 +1812,7 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("show_station", "Show station row (while docked or with a station targeted)"),
                       ("online_stations", "Use EDSM (third-party data) for targeted stations you never visited"),
                       ("edsm_value", "Use EDSM (third-party data) for the estimated system value"),
-                      ("labels_on_change", "Show full labels for a few seconds when a value changes")]:
+                      ("labels_on_change", "Light up a tile briefly when its value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
         r += 1
     Lbl(frame, text="Layout").grid(row=r, column=0, sticky="w", padx=10)

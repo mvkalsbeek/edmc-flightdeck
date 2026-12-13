@@ -18,5 +18,5 @@ First public release.
 * One consistent icon language: 12-unit grid, one stroke weight, outline style.
 * Rows slide out from behind the row above, and fold back behind it, instead of popping in and out.
 * Smooth (anti-aliased) icons and slanted row edges, rendered by a small built-in rasterizer and cached.
-* Compact labels with the full label shown for a few seconds when a value changes; dims while hardpoints are deployed in combat.
+* Compact labels; a tile lights up briefly (backlight fade) when its value changes; dims while hardpoints are deployed in combat.
 * Every tile can be switched on or off in EDMC's settings.

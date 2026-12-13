@@ -107,7 +107,7 @@ Open **EDMC → Settings → FlightDeck**:
 
 * Every tile can be switched on or off.
 * **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
-* **Full labels on change**: when a value changes, its tile shows the full label (e.g. `BODIES SCANNED`) for 4 seconds, then returns to the compact view.
+* **Light up on change**: when a value changes, its tile gets a short backlight in the row's colour that fades in and out again.
 * **Use EDSM** (third-party data, each on by default and recognisable in the bar: `EDSM` in the station row, `FSS`/`MAP` in the value tile):
   * for **targeted stations** you never docked at;
   * for the **estimated system value**, asked once per system after a jump.
