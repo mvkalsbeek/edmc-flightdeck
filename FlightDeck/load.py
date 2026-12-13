@@ -1129,10 +1129,27 @@ class Plugin:
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
         if tot > 0 and self.settings.get("show_unsold", True):
-            small = f"{exo_core.fmt_cr(us.get('carto') or 0)} CARTO · {exo_core.fmt_cr(us.get('bio') or 0)} BIO"
+            # total, with the split stacked next to it: carto, bio and (when you have them) vouchers
+            parts = [(exo_core.fmt_cr(us.get("carto") or 0), "CARTO"), (exo_core.fmt_cr(us.get("bio") or 0), "BIO")]
             if us.get("vouchers"):   # bounties, combat bonds, codex and data link vouchers
-                small += f" · {exo_core.fmt_cr(us['vouchers'])} VOUCH"
-            tile("unsold", i_cr(pal["accent"]), exo_core.fmt_cr(tot), small)
+                parts.append((exo_core.fmt_cr(us["vouchers"]), "VOUCH"))
+            big_u = exo_core.fmt_cr(tot)
+            lh = f_small.metrics("linespace") - 2
+            vw = max(f_small.measure(v) for v, _ in parts)
+            cw_u = ic + 6 + f_big.measure(big_u) + 8 + vw + 4 + max(f_small.measure(n) for _, n in parts)
+            icon_u, P_ = i_cr(pal["accent"]), pal
+
+            def draw_unsold(x, parts=parts, big_u=big_u, lh=lh, vw=vw, icon_u=icon_u, P_=P_):
+                icon_u(x)
+                tx = x + ic + 6
+                cv.create_text(tx, cy, text=big_u, anchor="w", font=f_big, fill=P_["title"])
+                cx_ = tx + f_big.measure(big_u) + 8
+                top = cy - lh * len(parts) / 2
+                for i, (v, n) in enumerate(parts):
+                    yy = top + lh * (i + 0.5)
+                    cv.create_text(cx_ + vw, yy, text=v, anchor="e", font=f_small, fill=P_["normal"])
+                    cv.create_text(cx_ + vw + 4, yy, text=n, anchor="w", font=f_small, fill=P_["dim"])
+            tile("unsold", None, big_u, None, custom=draw_unsold, cw=cw_u)
         # ---- system ----
         sy = hd.get("system")
         if sy:
@@ -1563,6 +1580,7 @@ class Plugin:
                     self._schedule_anim()   # keep rendering until the glow has faded out
                 if custom:
                     custom(x)
+                    self._glow = None
                 else:
                     icon(x)
                     self._glow = None

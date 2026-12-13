@@ -19,7 +19,7 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 
 | Tile | What it shows |
 |---|---|
-| **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Below it the split, e.g. `911k CARTO · 5.0M BIO · 150k VOUCH` (vouchers only when you have them). Exobiology is exact. Cartographics is a conservative estimate. |
+| **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Next to it the split, stacked: carto, bio and (only when you have them) vouchers. Exobiology is exact. Cartographics is a conservative estimate. |
 | **Star** | Star class with its colour, and a blue ring if you can scoop it. |
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
