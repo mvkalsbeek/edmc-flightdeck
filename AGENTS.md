@@ -53,7 +53,7 @@ docs/screenshots/          README images (generated, synthetic data only)
   * missions = blue `#3fb6ff`
 
   All four can be changed in Settings. Red `#ff3b30` means a warning. Each row has its own dark background tint.
-* Keep tiles compact: icon + number first; the small line is short or empty. Never change a tile's text to draw attention (it makes the bar jump in width). A tile whose value changes gets a backlight instead: the row colour fades in behind it and out again (`glow_level`, `GLOW_KEYS`; leave clocks and timers out of `GLOW_KEYS`). The backlight is a feathered rounded-rectangle light (`softraster.glow_field`, cached per level in `_glow_image`); icons on a lit tile are rendered onto their piece of that field (`self._glow`), so they blend in without a box.
+* Keep tiles compact: icon + number first; the small line is short or empty. Never change a tile's text to draw attention (it makes the bar jump in width). A tile whose value changes gets a backlight instead: the row colour fades in behind it and out again (`glow_level`, `GLOW_KEYS`; leave clocks and timers out of `GLOW_KEYS`). The backlight is a feathered rounded-rectangle light (`softraster.glow_alpha`/`glow_rows`). It is animated by `_glow_tick` (every `GLOW_FRAME_MS`, `GLOW_STEPS` brightness steps), which only swaps the glow image and the icon image of the lit tile: never redraw the whole bar per animation frame. Icons are cached as transparent layers (`softraster.render_layer`) and composited onto a background (`composite`), so an icon on a glow costs well under a millisecond.
 * Every new tile needs:
   1. a key in `TILES` (label and group) in `load.py`,
   2. a `tile("<key>", ...)` call,

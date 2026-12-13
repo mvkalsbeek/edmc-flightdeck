@@ -28,6 +28,7 @@ def fresh_plugin():
     load.P.__init__()
     load.P.__dict__.pop("_icon_cache", None)
     load.P.__dict__.pop("_slant_cache", None)
+    load.P.__dict__.pop("_glow_cache", None)
     load.P.plugin_dir = tempfile.mkdtemp()
     return load.P
 

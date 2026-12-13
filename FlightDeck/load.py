@@ -71,6 +71,9 @@ DEFAULTS = {
     "labels_on_change": True,    # backlight a tile for a moment when its value changes (old key name)
 }
 GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.3, 1.4, 1.8   # backlight of a tile whose value changed (seconds)
+GLOW_TOTAL = GLOW_IN + GLOW_HOLD + GLOW_OUT
+GLOW_FRAME_MS = 25                              # frame interval of the glow animation
+GLOW_STEPS = 32                                 # brightness steps of the animation
 GLOW_MAX = 0.40                                 # how far the backlight mixes the row colour into the background
 
 
@@ -205,7 +208,9 @@ class Plugin:
         self.plugin_dir = _here
         self.hardpoints = False
         self.label_seen: dict[str, tuple] = {}   # tile key -> (value, time it changed)
-        self._glow = None                        # glow under the tile being drawn: (key, field, left, top)
+        self._glow = None                        # glow of the tile being drawn (dict, see render_bar)
+        self._glowing: list = []                 # lit-up tiles, animated by _glow_tick
+        self._glow_after = None
         self.cur_alpha = None
         self.labels_primed = False
         self._rows_anim: dict = {}     # row kind -> {"dir": +1/-1, "t0", "p0", "row", "pal", "set_cy"}
@@ -347,6 +352,7 @@ class Plugin:
         # cached PhotoImages belong to a Tk interpreter and depend on colours: rebuild them
         self._icon_cache = {}
         self._slant_cache = {}
+        self._glow_cache = {}
         self.top = tk.Toplevel(self.root)
         self.top.withdraw()
         self.top.overrideredirect(True)
@@ -586,10 +592,8 @@ class Plugin:
                 elif prev[0] != big:
                     self.label_seen[key] = (big, now_t)
                 changed_at = self.label_seen[key][1]
-                if show_glow and changed_at and now_t - changed_at < GLOW_IN + GLOW_HOLD + GLOW_OUT:
-                    glow = glow_level(now_t - changed_at)
-                    # keep rendering frames until the glow is over; the first frame (age 0) has level 0
-                    self._schedule_anim()
+                if show_glow and changed_at and now_t - changed_at < GLOW_TOTAL:
+                    glow = changed_at   # the tile lights up; _glow_tick animates it
             _tile(*args, glow=glow, **kw)
 
         def _tile(icon, big, small, bc=None, sc=None, custom=None, cw=0, bf=None, glow=0.0):
@@ -609,6 +613,10 @@ class Plugin:
         cache = self.__dict__.setdefault("_icon_cache", {})
         if len(cache) > 400:
             cache.clear()
+        layers = self.__dict__.setdefault("_layer_cache", {})
+        if len(layers) > 400:
+            layers.clear()
+        self._glowing = []   # lit-up tiles of this render, animated by _glow_tick
         fonts = {"code": f_code, "cr": None}
 
         def ln(*pts, col):
@@ -664,25 +672,25 @@ class Plugin:
             def f(x):
                 side = int(ic + 2 * M)
                 ox, oy = int(round(x - M)), int(round(cy - ic / 2 - M))
-                gl = self._glow   # (glow key, field, left, top) while the tile is lit up
-                bg = bg0
-                k = (key, ic, bg0)
-                if gl is not None:
-                    gx, gy = ox - gl[2], oy - gl[3]
-                    fld = gl[1]
-                    if 0 <= gx and 0 <= gy and gy + side <= len(fld) and gx + side <= len(fld[0]):
-                        # render the icon on its piece of the glow, so it blends in seamlessly
-                        bg = [r[gx:gx + side] for r in fld[gy:gy + side]]
-                        k = (key, ic, gl[0], gx, gy)
-                hit = cache.get(k)
-                if hit is None:
+                lk = (key, ic)
+                layer = layers.get(lk)
+                if layer is None:   # the icon's anti-aliased pixels, rendered once
                     REC["ops"], REC["texts"], REC["top"] = [], [], M
                     body(M)
-                    img = tk.PhotoImage(width=side, height=side)
-                    img.put(softraster.photo_data(softraster.render(side, side, REC["ops"], bg)))
-                    hit = cache[k] = (img, list(REC["texts"]))
-                img, texts = hit
-                cv.create_image(ox, oy, image=img, anchor="nw")
+                    layer = layers[lk] = (softraster.render_layer(side, side, REC["ops"]), list(REC["texts"]))
+                gl = self._glow   # the glow under the tile being drawn, while it is lit up
+                if gl is not None:
+                    img = self._icon_on_glow(lk, layer[0], ox, oy, gl)
+                else:
+                    k = (key, ic, bg0)
+                    img = cache.get(k)
+                    if img is None:
+                        img = cache[k] = tk.PhotoImage(width=side, height=side)
+                        img.put(softraster.photo_data(softraster.composite(layer[0], bg0)))
+                texts = layer[1]
+                item = cv.create_image(ox, oy, image=img, anchor="nw")
+                if gl is not None:
+                    gl["icon"] = (item, lk, ox, oy)
                 for tx, ty, t, font, col in texts:
                     cv.create_text(ox + tx, oy + ty, text=t, font=fonts[font], fill=col)
             return f
@@ -1572,14 +1580,15 @@ class Plugin:
                 set_row_cy(ycy)
                 g = gaps[ri_]
                 if glow > 0:
-                    # backlight: a soft light in the row colour fades in behind the tile and out again
-                    lvl = round(glow * 10) / 10
-                    gx0, gy0 = int(x - g / 2), y0 + 1
-                    gw, gh = int(w + g), H - 3
-                    self._glow = self._glow_image(gw, gh, lvl, rp) + (gx0, gy0)
-                    cv.create_image(gx0, gy0, image=self._glow[2], anchor="nw")
-                    self._glow = (self._glow[0], self._glow[1], gx0, gy0)
-                    self._schedule_anim()   # keep rendering until the glow has faded out
+                    # backlight: a soft light in the row colour fades in behind the tile and out again.
+                    # Only its two images change per frame (_glow_tick), the bar is not redrawn.
+                    gl = {"t0": glow, "x": int(x - g / 2), "y": y0 + 1, "w": int(w + g), "h": H - 3,
+                          "rp": rp, "icon": None}
+                    gl["lvl"] = self._glow_step(time.monotonic() - glow)
+                    gl["item"] = cv.create_image(gl["x"], gl["y"], image=self._glow_image(gl, gl["lvl"]),
+                                                 anchor="nw")
+                    self._glow = gl
+                    self._glowing.append(gl)
                 if custom:
                     custom(x)
                     self._glow = None
@@ -1600,25 +1609,89 @@ class Plugin:
         self.row_boxes.reverse()
         cv.configure(width=W, height=max(1, total_h))
         self.labels_primed = True
+        if self._glowing and self._glow_after is None and self.root is not None:
+            self._glow_after = self.root.after(GLOW_FRAME_MS, self._glow_tick)
         if self.panel_label is not None:
             lines = self.state.lines(True, True, True)
             summary = [r[0] for r in lines if r[1] not in ("head", "bar") and r[0]][:4]
             self.panel_label.configure(text="\n".join(summary))
         self.dirty = False
 
-    def _glow_image(self, w, h, lvl, rp):
-        """(key, field, image) of a tile's backlight at level lvl, cached."""
-        key = ("glow", w, h, lvl, rp["bg"], rp["accent"])
-        cache = self.__dict__.setdefault("_slant_cache", {})
-        hit = cache.get(key)
-        if hit is None:
-            if len(cache) > 64:
+    @staticmethod
+    def _glow_step(age):
+        return round(glow_level(age) * GLOW_STEPS)
+
+    def _glow_rows(self, gl, lvl):
+        """Pixel rows (r, g, b) of a tile's backlight at step lvl, cached."""
+        cache = self.__dict__.setdefault("_glow_cache", {})
+        rp = gl["rp"]
+        key = ("rows", gl["w"], gl["h"], lvl, rp["bg"], rp["accent"])
+        rows = cache.get(key)
+        if rows is None:
+            if len(cache) > 800:
                 cache.clear()
-            fld = softraster.glow_field(w, h, rp["bg"], rp["accent"], GLOW_MAX * lvl)
-            img = tk.PhotoImage(width=w, height=h)
-            img.put(softraster.photo_data([[softraster.rgb_hex(p) for p in r] for r in fld]))
-            hit = cache[key] = (key, fld, img)
-        return hit
+            akey = ("alpha", gl["w"], gl["h"])
+            alpha = cache.get(akey)
+            if alpha is None:
+                alpha = cache[akey] = softraster.glow_alpha(gl["w"], gl["h"])
+            rows = cache[key] = softraster.glow_rows(alpha, rp["bg"], rp["accent"], GLOW_MAX * lvl / GLOW_STEPS)
+        return rows
+
+    def _glow_image(self, gl, lvl):
+        cache = self.__dict__.setdefault("_glow_cache", {})
+        rp = gl["rp"]
+        key = ("img", gl["w"], gl["h"], lvl, rp["bg"], rp["accent"])
+        img = cache.get(key)
+        if img is None:
+            img = tk.PhotoImage(width=gl["w"], height=gl["h"])
+            img.put(softraster.photo_data([[softraster.rgb_hex(p) for p in r] for r in self._glow_rows(gl, lvl)]))
+            cache[key] = img
+        return img
+
+    def _icon_on_glow(self, lk, layer, ox, oy, gl, lvl=None):
+        """An icon composited onto its piece of the tile's backlight, cached."""
+        lvl = gl["lvl"] if lvl is None else lvl
+        gx, gy = ox - gl["x"], oy - gl["y"]
+        side = len(layer)
+        rp = gl["rp"]
+        cache = self.__dict__.setdefault("_glow_cache", {})
+        key = ("icon", lk, gx, gy, gl["w"], gl["h"], lvl, rp["bg"], rp["accent"])
+        img = cache.get(key)
+        if img is None:
+            rows = self._glow_rows(gl, lvl)
+            if 0 <= gx and 0 <= gy and gy + side <= len(rows) and gx + side <= len(rows[0]):
+                bg = [r[gx:gx + side] for r in rows[gy:gy + side]]
+            else:
+                bg = rp["bg"]
+            img = tk.PhotoImage(width=side, height=side)
+            img.put(softraster.photo_data(softraster.composite(layer, bg)))
+            cache[key] = img
+        return img
+
+    def _glow_tick(self):
+        """Animate the lit-up tiles by swapping their glow and icon images; no full redraw."""
+        self._glow_after = None
+        now = time.monotonic()
+        alive = []
+        try:
+            for gl in self._glowing:
+                age = now - gl["t0"]
+                lvl = 0 if age >= GLOW_TOTAL else self._glow_step(age)
+                if lvl != gl["lvl"]:
+                    gl["lvl"] = lvl
+                    self.canvas.itemconfigure(gl["item"], image=self._glow_image(gl, lvl))
+                    if gl["icon"]:
+                        item, lk, ox, oy = gl["icon"]
+                        layer = self.__dict__.get("_layer_cache", {}).get(lk)
+                        if layer:
+                            self.canvas.itemconfigure(item, image=self._icon_on_glow(lk, layer[0], ox, oy, gl, lvl))
+                if age < GLOW_TOTAL:
+                    alive.append(gl)
+        except tk.TclError:
+            alive = []
+        self._glowing = alive
+        if alive and self.root is not None:
+            self._glow_after = self.root.after(GLOW_FRAME_MS, self._glow_tick)
 
     def _animate_rows(self, rows, pals, kinds, cys):
         """Add rows that are sliding away and give every row its progress (0 hidden .. 1 shown)."""

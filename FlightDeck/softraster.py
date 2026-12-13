@@ -143,10 +143,9 @@ def _shape(op):
     raise ValueError(f"unknown op {kind}")
 
 
-def glow_field(width: int, height: int, bg: str, color: str, strength: float) -> list:
-    """A soft light behind a tile: `color` mixed into `bg` by `strength` inside a rounded rectangle,
-    fading out smoothly (feathered) towards the edges. Returns rows of (r, g, b) tuples."""
-    b, c = hex_rgb(bg), hex_rgb(color)
+def glow_alpha(width: int, height: int) -> list:
+    """Shape of a tile's backlight: 1 inside a rounded rectangle, fading out smoothly (feathered)
+    towards the edges. Returns rows of floats 0..1."""
     feather = max(4.0, min(width, height) * 0.32)   # width of the soft edge
     radius = feather * 0.6                           # rounded corners of the lit core
     hx, hy = width / 2.0 - feather, height / 2.0 - feather   # half size of the lit core
@@ -159,10 +158,77 @@ def glow_field(width: int, height: int, bg: str, color: str, strength: float) ->
             # signed distance to a rounded rectangle (<= 0 inside the lit core)
             d = math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - radius
             t = 1.0 if d <= 0 else max(0.0, 1.0 - d / feather)
-            a = strength * t * t * (3 - 2 * t)          # smooth, feathered edge
-            row.append((b[0] + (c[0] - b[0]) * a, b[1] + (c[1] - b[1]) * a, b[2] + (c[2] - b[2]) * a))
+            row.append(t * t * (3 - 2 * t))
         rows.append(row)
     return rows
+
+
+def glow_rows(alpha: list, bg: str, color: str, strength: float) -> list:
+    """Colour a glow_alpha() shape: `color` mixed into `bg` by strength * alpha. Rows of (r, g, b)."""
+    b, c = hex_rgb(bg), hex_rgb(color)
+    d = (c[0] - b[0], c[1] - b[1], c[2] - b[2])
+    return [[(b[0] + d[0] * a * strength, b[1] + d[1] * a * strength, b[2] + d[2] * a * strength) for a in row]
+            for row in alpha]
+
+
+def glow_field(width: int, height: int, bg: str, color: str, strength: float) -> list:
+    """glow_alpha() coloured in one go. Rows of (r, g, b)."""
+    return glow_rows(glow_alpha(width, height), bg, color, strength)
+
+
+def render_layer(width: int, height: int, ops: list) -> list:
+    """Render ops onto a transparent layer: rows of premultiplied (r, g, b, coverage).
+    composite() puts it on any background, much faster than rendering again."""
+    px = [[[0.0, 0.0, 0.0, 0.0] for _ in range(width)] for _ in range(height)]
+    for op in ops:
+        col = hex_rgb(op[-1])
+        for yy, xx, a in _coverage(op, width, height):
+            p = px[yy][xx]
+            k = 1.0 - a
+            p[0] = p[0] * k + col[0] * a
+            p[1] = p[1] * k + col[1] * a
+            p[2] = p[2] * k + col[2] * a
+            p[3] = p[3] * k + a
+    return px
+
+
+def composite(layer: list, bg) -> list:
+    """A render_layer() layer over a background colour or rows of (r, g, b). Rows of '#rrggbb'."""
+    out = []
+    solid = hex_rgb(bg) if isinstance(bg, str) else None
+    for yy, row in enumerate(layer):
+        brow = None if solid else bg[yy]
+        line = []
+        for xx, (r, g, b, a) in enumerate(row):
+            base = solid or brow[xx]
+            k = 1.0 - a
+            line.append(rgb_hex((r + base[0] * k, g + base[1] * k, b + base[2] * k)))
+        out.append(line)
+    return out
+
+
+def _coverage(op, width, height):
+    """(y, x, coverage) of every pixel an op touches."""
+    sd, (bx0, by0, bx1, by1) = _shape(op)
+    x0, y0 = max(0, int(math.floor(bx0 - 1))), max(0, int(math.floor(by0 - 1)))
+    x1, y1 = min(width - 1, int(math.ceil(bx1 + 1))), min(height - 1, int(math.ceil(by1 + 1)))
+    for yy in range(y0, y1 + 1):
+        cyp = yy + 0.5
+        for xx in range(x0, x1 + 1):
+            cxp = xx + 0.5
+            d = sd(cxp, cyp)
+            if d >= 0.75:
+                continue
+            if d <= -0.75:
+                yield yy, xx, 1.0
+                continue
+            hits = 0
+            for oy in _OFFS:
+                for ox in _OFFS:
+                    if sd(cxp + ox, cyp + oy) <= 0:
+                        hits += 1
+            if hits:
+                yield yy, xx, hits / (SUB * SUB)
 
 
 def render(width: int, height: int, ops: list, bg) -> list:
