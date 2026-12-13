@@ -169,11 +169,12 @@ def pick_family(root, wanted, fallbacks):
 
 
 TILES = [  # (key, label in settings, row)
-    ("unsold", "Unsold data (CR)", "Main bar"), ("star", "Star / scoopable", "Main bar"),
-    ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
+    ("unsold", "Unsold data (CR)", "Main bar"), ("value", "System value", "Main bar"),
+    ("star", "Star / scoopable", "Main bar"), ("bodies", "Bodies scanned", "Main bar"),
+    ("firstdisc", "First discoveries", "Main bar"),
     ("bio", "Bio signals", "Main bar"), ("est_best", "Bio estimate (system total)", "Main bar"),
     ("bio_list", "Bio bodies (value list)", "Main bar"),
-    ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
+    ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
     ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Warnings"),
     ("w_repair", "No repair here (docked, damaged)", "Warnings"),
@@ -1203,6 +1204,16 @@ class Plugin:
         # ---- system ----
         sy = hd.get("system")
         if sy:
+            # system value right next to the value on board
+            small = ""
+            ev_ = sy.get("edsm_value")
+            if ev_ and ev_["map"] > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies; FSS/MAP marks it
+                small = f"FSS {exo_core.fmt_cr(ev_['fss'])} · MAP {exo_core.fmt_cr(ev_['map'])}"
+            elif sy["value_full"] > sy["value"]:
+                small = "→" + exo_core.fmt_cr(sy["value_full"])
+            if sy["special"]:
+                small += (" · " if small else "") + " ".join(sorted(set(sy["special"])))
+            tile("value", i_orrery(pal["accent"], self._star_color(sy["star"])), exo_core.fmt_cr(sy["value"]), small)
             sc = sy["scoopable"]
             tile("star", i_star(sy["star"], sc), sy["star"] or "?", "" if sc else ("NO SCOOP" if sc is False else ""),
                  sc=pal["good"] if sc else pal["dim"])
@@ -1248,15 +1259,6 @@ class Plugin:
                         cv.create_text(x + len(chips) * chip_w, cy, text=f"+{rest}", anchor="w", font=f_code,
                                        fill=P_["dim"])
                 tile("bio_list", None, None, None, custom=draw_bio_list, cw=cw_b)
-            small = ""
-            ev_ = sy.get("edsm_value")
-            if ev_ and ev_["map"] > max(sy["value_full"], sy["value"]):   # EDSM knows more bodies; FSS/MAP marks it
-                small = f"FSS {exo_core.fmt_cr(ev_['fss'])} · MAP {exo_core.fmt_cr(ev_['map'])}"
-            elif sy["value_full"] > sy["value"]:
-                small = "→" + exo_core.fmt_cr(sy["value_full"])
-            if sy["special"]:
-                small += (" · " if small else "") + " ".join(sorted(set(sy["special"])))
-            tile("value", i_orrery(pal["accent"], self._star_color(sy["star"])), exo_core.fmt_cr(sy["value"]), small)
         # ---- route ----
         ri = hd.get("route")
         if ri:

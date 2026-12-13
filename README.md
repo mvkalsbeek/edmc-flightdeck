@@ -20,13 +20,13 @@ Short labels: `→9.5M` value after mapping · `−14T ✔` fuel needed to reach
 | Tile | What it shows |
 |---|---|
 | **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Next to it the split, stacked: carto, bio and (only when you have them) vouchers. Exobiology is exact. Cartographics is a conservative estimate. |
+| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. |
 | **Star** | Star class with its colour, and a blue ring if you can scoop it. |
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows a red `HONK!` if you have not done a discovery scan. Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
 | **Bio** | Biological signals in the system and how many bodies they are on. |
 | **Bio total** | Predicted value range of all bio in the system that you have not finished yet, added up. Only shown when more than one body is still open (with one, the bio bodies list already says it). |
 | **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
-| **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. |
