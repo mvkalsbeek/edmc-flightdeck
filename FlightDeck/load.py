@@ -172,9 +172,9 @@ TILES = [  # (key, label in settings, row)
     ("bio_list", "Bio bodies (value list)", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
+    ("scoop_timer", "Scoop timer", "Main bar"), ("alerts", "Scoop/fuel warnings", "Main bar"),
     ("cargo", "Cargo hold", "Main bar"), ("hull", "Hull (repair/refuel warnings when docked)", "Main bar"),
-    ("scoop_timer", "Scoop timer", "Main bar"),
-    ("alerts", "Scoop/fuel warnings", "Main bar"), ("missions", "Mission counter", "Main bar"),
+    ("missions", "Mission counter", "Main bar"),
     ("m_expiry", "Next expiry", "Missions"), ("m_dest", "Destinations", "Missions"),
     ("m_cargo", "Mission cargo/passengers", "Missions"), ("m_active", "Active mission", "Missions"),
     ("s_name", "Station, pad, distance", "Station"), ("s_sell", "Sell data here (UC/Vista)", "Station"),
@@ -1244,8 +1244,6 @@ class Plugin:
                     small = f"−{ri['need_total']:.0f}T " + ("✔" if ok else f"✖ {ri.get('reach', 0)}J")
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
-            hold_tile()
-            hull_tile()
             sco = hd.get("scoop")
             if sco:
                 eta = sco.get("eta")
@@ -1266,8 +1264,7 @@ class Plugin:
             elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
                     and ri["need_to_next_scoop"] > fuel:
                 tile("alerts", i_alert(pal["warn"]), "FUEL", "NO SCOOP IN RANGE", bc=pal["warn"], sc=pal["warn"])
-        if not ri:
-            hold_tile()
+            hold_tile()   # after fuel, the scoop timer and fuel warnings
             hull_tile()
         if not ri and hd.get("scoop"):
             sco = hd["scoop"]
@@ -1279,6 +1276,9 @@ class Plugin:
                 m, sec = divmod(int(round(eta)), 60)
                 big, small = (f"{m}:{sec:02d}", f"+{sco['rate'] * 60:.1f}T/M") if eta >= 1 else ("FULL", "")
             tile("scoop_timer", i_stopwatch(pal["good"]), big, small, bc=pal["good"], sc=pal["good"])
+        if not ri:
+            hold_tile()
+            hull_tile()
         # ---- missions ----
         mi = hd.get("missions")
         base_pal = pal
