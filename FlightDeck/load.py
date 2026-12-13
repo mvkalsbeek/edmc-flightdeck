@@ -111,7 +111,17 @@ FOOTFALL_BLUE = "#5ec8ff"   # good news in the warnings row (first footfall): HU
 WARN_BG = "#0b0c0e"
 WARN_TEXT = "#ff6a60"
 PULSE_S = 1.6             # one pulse of a warning's backlight (seconds)
-CARGO_AMBER = "#ffc24a"   # cargo hold 75-90 % full
+CARGO_AMBER = "#ffc24a"   # "amber" severity: cargo hold 75-90 % full, hull below 80 %, amber warnings
+# how each warning from exo_core.warnings() looks: kind -> (icon, big text, small text; {v} = its value)
+WARNING_LOOK = {
+    "honk": ("alert", "HONK!", "DISCOVERY SCAN"),
+    "last_chance": ("alert", "SCOOP", "LAST CHANCE"),
+    "last_star": ("alert", "SCOOP", "LAST STAR"),
+    "no_scoop_in_range": ("alert", "FUEL", "NO SCOOP IN RANGE"),
+    "no_repair": ("wrench", "NO REPAIR", "HULL {v:.0%}"),
+    "no_refuel": ("fuel", "NO FUEL", "+{v:.0f}T NEEDED"),
+    "first_footfall": ("foot", "FIRST FOOTFALL!", ""),
+}
 FONT_DIR = os.path.join(_here, "fonts")
 _fonts_loaded = False
 
@@ -1110,23 +1120,14 @@ class Plugin:
                 fillpoly(needle, col)
             return soft(("arrow", q, col, P_["faint"]), body)
 
+        level_col = {"red": pal["warn"], "amber": CARGO_AMBER}   # severity from exo_core -> colour
+
         def hull_tile():
-            # ship condition next to fuel and cargo; repair/refuel warnings only while docked
-            sh = hd.get("ship") or {}
-            hull = sh.get("hull")
-            if hull is None:
+            # ship condition next to fuel and cargo; only shown when the hull is damaged
+            hull = (hd.get("ship") or {}).get("hull")
+            if hull is None or hull >= exo_core.HULL_DAMAGED:
                 return
-            col = None
-            if hull < 0.995:
-                col = pal["warn"] if hull < 0.5 else (CARGO_AMBER if hull < 0.8 else None)
-            if sh.get("docked"):   # docked where you cannot fix what you need: warnings row
-                if hull < 0.995 and not sh.get("repair"):
-                    warns.append(("w_repair", "wrench", "NO REPAIR", f"HULL {hull * 100:.0f}%", "red"))
-                fm = sh.get("fuel_missing") or 0
-                if fm >= 0.5 and not sh.get("refuel"):
-                    warns.append(("w_refuel", "fuel", "NO FUEL", f"+{fm:.0f}T NEEDED", "red"))
-            if hull >= 0.995:   # undamaged: no tile
-                return
+            col = level_col.get(exo_core.hull_level(hull))
             tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", "", bc=col)
 
         def scoop_tile():
@@ -1150,8 +1151,8 @@ class Plugin:
                 return
             used, cap = hold
             frac = used / cap
-            hcol = pal["warn"] if frac >= 0.9 else (CARGO_AMBER if frac >= 0.75 else pal["accent"])
-            tile("cargo", i_hold(frac, hcol), f"{used:.0f}T", f"/{cap}", bc=hcol if frac >= 0.75 else None)
+            lcol = level_col.get(exo_core.hold_level(frac))
+            tile("cargo", i_hold(frac, lcol or pal["accent"]), f"{used:.0f}T", f"/{cap}", bc=lcol)
 
         if getattr(self, "icon_sheet", False):   # development aid: draw every icon in a grid
             nonlocal_icons = [
@@ -1194,7 +1195,6 @@ class Plugin:
             cv.configure(width=per * 84 + 10, height=rows_n * 64 + 12)
             return
 
-        warns = []   # (key, icon, big, small, severity): the grey warnings row, always the bottom row
         # ---- unsold on board ----
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
@@ -1243,8 +1243,6 @@ class Plugin:
                      bc=col if col == pal["good"] else None)
             else:
                 tile("bodies", i_gauge(0, pal["dim"]), f"{sy['scanned']}/?", "")
-                if not (self.state.landed or self.state.station is not None):   # only while flying the ship
-                    warns.append(("w_honk", "alert", "HONK!", "DISCOVERY SCAN", "amber"))
             if sy["new"]:
                 tile("firstdisc", i_flag(pal["good"]), str(sy["new"]), "", bc=pal["good"])
             if sy["bio_signals"]:
@@ -1307,18 +1305,7 @@ class Plugin:
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
             scoop_tile()
-            # scoop and fuel warnings only matter while flying the ship: not landed, docked, in the SRV or on foot
-            flying = not (self.state.landed or self.state.station is not None)
-            if not flying:
-                pass
-            elif ri.get("last_chance"):
-                warns.append(("alerts", "alert", "SCOOP", "LAST CHANCE", "red"))
-            elif ri.get("last_scoopable"):
-                warns.append(("alerts", "alert", "SCOOP", "LAST STAR", "amber"))
-            elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
-                    and ri["need_to_next_scoop"] > fuel:
-                warns.append(("alerts", "alert", "FUEL", "NO SCOOP IN RANGE", "red"))
-            hold_tile()   # after fuel, the scoop timer and fuel warnings
+            hold_tile()   # after fuel and the scoop timer
             hull_tile()
         if not ri:
             scoop_tile()
@@ -1487,8 +1474,6 @@ class Plugin:
             if pl.get("rare"):
                 txt = " · ".join(f"{exo_core.ELEMENT_SYMBOL.get(n.lower(), n[:2])} {p:.1f}%" for n, p in pl["rare"])
                 tile("p_materials", i_hex(pal["accent"]), txt, "RARE MATERIALS")
-            if pl.get("footfall"):   # only when nobody has landed here yet
-                warns.append(("p_footfall", "foot", "FIRST FOOTFALL!", "", "good"))   # shown in the warnings row
             if pl["species"] or pl["bio"]:
                 # species as codes with 3 pips
                 sp_list = pl["species"][:6]
@@ -1535,14 +1520,16 @@ class Plugin:
                 tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
         # ---- warnings: own grey row at the bottom, each warning's backlight keeps pulsing ----
+        # exo_core decides which warnings apply; this only draws them (WARNING_LOOK)
+        warns = hd.get("warnings") or []
         if warns:
             pal = palette(WARN_ACCENT, WARN_BG)
             tiles.append(("ROW", pal, "warnings"))
-            for key, icon_name, big, small, sev in warns:
-                col = {"amber": CARGO_AMBER, "good": FOOTFALL_BLUE}.get(sev, WARN_TEXT)
-                icon_w = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c),
-                          "foot": i_foot}[icon_name](col)
-                tile(key, icon_w, big, small, bc=col, sc=col, pulse=True)
+            icons = {"alert": i_alert, "wrench": i_wrench, "fuel": lambda c: i_fuel(0.15, c), "foot": i_foot}
+            for w in warns:
+                icon_name, big, small = WARNING_LOOK[w["kind"]]
+                col = {"amber": CARGO_AMBER, "good": FOOTFALL_BLUE}.get(w["severity"], WARN_TEXT)
+                tile(w["key"], icons[icon_name](col), big, small.format(v=w["value"]), bc=col, sc=col, pulse=True)
             pal = main_pal
         if not tiles:
             tile(None, i_star("", None), "—", "WAITING FOR JOURNAL")

@@ -23,3 +23,4 @@ First public release.
 * Every tile can be switched on or off in EDMC's settings.
 * The bar stays centred when it changes width (a tile appearing or disappearing): the window size is set only by FlightDeck and checked again shortly after.
 * Development: `python tests/test_core.py` runs every test again (two were skipped) and reports errors as failures; new tests guard the species prediction rules, the fuel model and the 20 ly rule of Universal Cartographics.
+* The "no refuel here" warning no longer depends on the hull being known. Which warnings apply, and the amber/red levels of hull and cargo hold, are now decided (and tested) in the game logic instead of the drawing code.

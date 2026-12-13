@@ -362,6 +362,56 @@ def test_uc_does_not_buy_data_within_20_ly():
     assert st.carto_too_close() == 300
 
 
+def _kinds(st, **kw):
+    return [w["kind"] for w in c.hud_data(st, **kw)["warnings"]]
+
+
+def test_warnings_honk_and_footfall():
+    st = build()                                         # on foot on a planet nobody has set foot on
+    assert _kinds(st) == ["first_footfall"]
+    w = c.hud_data(st)["warnings"][0]
+    assert w["key"] == "p_footfall" and w["severity"] == "good"
+    assert _kinds(st, show_planet=False) == []           # a hidden row hides its warning too
+    # no discovery scan yet: HONK! only while you fly the ship
+    ev = [e for e in fx.scenario_exploration() if e["event"] not in ("FSSDiscoveryScan", "Touchdown")]
+    st = build(ev, status=False)
+    st.status({"Flags": 0, "Flags2": 0, "Fuel": {"FuelMain": 24.0}})
+    assert "honk" in _kinds(st)
+    st.status({"Flags": 1 << 1, "Flags2": 0, "Fuel": {"FuelMain": 24.0}})   # landed
+    assert "honk" not in _kinds(st)
+
+
+def test_warnings_scoop_only_while_flying():
+    st = build(status=False)
+    st.route = fx.navroute()
+    for r in st.route[1:]:
+        r["StarClass"] = "TTS"                           # nothing scoopable ahead
+    st.status({"Flags": 0, "Flags2": 0, "Fuel": {"FuelMain": 5.0}})
+    assert "last_chance" in _kinds(st)
+    w = next(w for w in c.hud_data(st)["warnings"] if w["kind"] == "last_chance")
+    assert w["key"] == "alerts" and w["severity"] == "red"
+    for flags, flags2 in ((1 << 1, 0), (1 << 26, 0), (0, 1)):   # landed, in the SRV, on foot
+        st.status({"Flags": flags, "Flags2": flags2, "Fuel": {"FuelMain": 5.0}})
+        assert "last_chance" not in _kinds(st)
+
+
+def test_warnings_no_repair_no_refuel():
+    st = build(fx.scenario_exploration() + fx.docked())
+    st.status({"Flags": 1, "Flags2": 0, "Fuel": {"FuelMain": 21.0}})
+    assert not {"no_repair", "no_refuel"} & set(_kinds(st))   # this station repairs and refuels
+    st.station["services"] -= {"repair", "refuel"}
+    ws = {w["kind"]: w for w in c.hud_data(st)["warnings"]}
+    assert abs(ws["no_repair"]["value"] - 0.87) < 1e-9 and round(ws["no_refuel"]["value"]) == 11
+    st.hull = 1.0                                        # undamaged: nothing to repair
+    st.status({"Flags": 1, "Flags2": 0, "Fuel": {"FuelMain": 31.8}})   # less than REFUEL_MIN_T missing
+    assert not {"no_repair", "no_refuel"} & set(_kinds(st))
+
+
+def test_hull_and_hold_levels():
+    assert [c.hull_level(h) for h in (None, 1.0, 0.8, 0.79, 0.5, 0.49)] == [None, None, None, "amber", "amber", "red"]
+    assert [c.hold_level(f) for f in (0.0, 0.74, 0.75, 0.89, 0.9, 1.0)] == [None, None, "amber", "amber", "red", "red"]
+
+
 if __name__ == "__main__":   # keep this block last: tests defined below it would never run
     fails = 0
     for name, fn in sorted(globals().items()):

@@ -954,6 +954,10 @@ class ExoState:
                 d["fuel_missing"] = max(0.0, self.tank - self.fuel_main)
         return d
 
+    def flying_ship(self) -> bool:
+        """True while you fly the ship: not landed, docked, in the SRV or on foot."""
+        return not (self.landed or self.station is not None)
+
     def hold(self) -> tuple | None:
         """(used t, capacity t) of the cargo hold, or None without a cargo rack."""
         if not self.cargo_cap:
@@ -1498,6 +1502,71 @@ def _now_unix():
     return time.time()
 
 
+HULL_DAMAGED = 0.995               # below this the hull counts as damaged
+HULL_AMBER, HULL_RED = 0.8, 0.5    # hull integrity below these: amber, red
+HOLD_AMBER, HOLD_RED = 0.75, 0.9   # cargo hold at least this full: amber, red
+REFUEL_MIN_T = 0.5                 # fuel to take on before "no refuel here" counts
+
+# kind: (tile key in settings, severity), in the order the warnings row shows them
+WARNINGS = {
+    "honk": ("w_honk", "amber"),                  # no discovery scan in this system yet
+    "last_chance": ("alerts", "red"),             # next scoopable star on the route is out of range
+    "last_star": ("alerts", "amber"),             # this is the last scoopable star of the route
+    "no_scoop_in_range": ("alerts", "red"),       # no scoopable star within reach
+    "no_repair": ("w_repair", "red"),             # docked, hull damaged, station cannot repair
+    "no_refuel": ("w_refuel", "red"),             # docked, fuel to take on, station has no refuel
+    "first_footfall": ("p_footfall", "good"),     # nobody has set foot on this planet yet (exobio x5)
+}
+
+
+def hull_level(hull) -> str | None:
+    """Severity of the hull integrity (0..1): None, "amber" or "red"."""
+    if hull is None:
+        return None
+    return "red" if hull < HULL_RED else ("amber" if hull < HULL_AMBER else None)
+
+
+def hold_level(frac) -> str | None:
+    """Severity of how full the cargo hold is (0..1): None, "amber" or "red"."""
+    return "red" if frac >= HOLD_RED else ("amber" if frac >= HOLD_AMBER else None)
+
+
+def warnings(st: ExoState, d: dict) -> list[dict]:
+    """What needs attention now, for the warnings row: [{"kind", "key", "severity", "value"}].
+    Built from the rest of hud_data `d`, so a hidden row (show_system etc.) hides its warnings too."""
+    out = []
+
+    def add(kind, value=None):
+        key, sev = WARNINGS[kind]
+        out.append({"kind": kind, "key": key, "severity": sev, "value": value})
+    flying = st.flying_ship()   # scoop, fuel and honk warnings only matter while you fly the ship
+    sy = d.get("system")
+    if sy and not sy["honked"] and flying:
+        add("honk")
+    ri = d.get("route")
+    if ri and flying:
+        fuel = ri.get("fuel")
+        if ri.get("last_chance"):
+            add("last_chance")
+        elif ri.get("last_scoopable"):
+            add("last_star")
+        elif ri.get("next_scoop") and ri.get("need_to_next_scoop") is not None and fuel is not None \
+                and ri["need_to_next_scoop"] > fuel:
+            add("no_scoop_in_range")
+    sh = d.get("ship") or {}
+    if sh.get("docked"):   # docked where you cannot fix what you need
+        hull = sh.get("hull")
+        if hull is not None and hull < HULL_DAMAGED and not sh.get("repair"):
+            add("no_repair", hull)
+        fm = sh.get("fuel_missing") or 0
+        if fm >= REFUEL_MIN_T and not sh.get("refuel"):
+            add("no_refuel", fm)
+    pl = d.get("planet")
+    if pl and pl.get("footfall"):
+        add("first_footfall")
+    return out
+
+
 def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) -> dict:
     d: dict = {"system": None, "route": None, "planet": None, "scoop": st.scoop_info(),
                "missions": st.mission_info(), "station": st.station_info(),
@@ -1505,6 +1574,7 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
                           "bio_n": len(st.unsold_bio), "vouchers": sum(st.vouchers.values())}}
     if not st.system:
+        d["warnings"] = warnings(st, d)
         return d
     bodies = [b for b in st.bodies.values() if b.scanned]
     if show_system:
@@ -1612,6 +1682,7 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "rare": sorted(((n, p) for n, p in b.materials.items() if n.lower() in RARE_MATS),
                            key=lambda kv: (-RARE_MATS[kv[0].lower()], -kv[1]))[:2],
         }
+    d["warnings"] = warnings(st, d)
     return d
 
 

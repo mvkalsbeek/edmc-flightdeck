@@ -50,7 +50,7 @@ docs/screenshots/          README images (generated, synthetic data only)
 * Colours per row:
   * main = orange `#ff7100`
   * station = purple `#c59bff` (while docked, or for a targeted station in this system)
-  * warnings = dark grey row (`WARN_ACCENT`/`WARN_BG`), always the bottom row (`ROW_RANK`); every entry glows in its own text colour (red, amber last star, blue first footfall), only while there is a warning. Collect warnings in `warns` in `render_bar`; tiles there pulse (`pulse=True`, `PULSE_S`) for as long as they are shown
+  * warnings = dark grey row (`WARN_ACCENT`/`WARN_BG`), always the bottom row (`ROW_RANK`); every entry glows in its own text colour (red, amber last star, blue first footfall), only while there is a warning. Which warnings apply is decided in `exo_core.warnings()` (listed in `exo_core.WARNINGS`, tested); `render_bar` only draws them with `WARNING_LOOK`. Tiles there pulse (`pulse=True`, `PULSE_S`) for as long as they are shown
   * planet = green `#4fd46a`
   * missions = blue `#3fb6ff`
 
