@@ -5,7 +5,7 @@
 First public release.
 
 * HUD-style dashboard bar with one row per topic: main (system, route, fuel), station (while docked), planet and missions.
-* Exploration: unsold data on board, star and scoopability, bodies scanned, first discoveries, system value, bio signals and a list of bio bodies sorted by predicted value.
+* Exploration: unsold data and unredeemed vouchers on board, star and scoopability, bodies scanned, first discoveries, system value, bio signals and a list of bio bodies sorted by predicted value.
 * Ship status in the main bar: cargo hold gauge next to fuel (amber from 75 %, red from 90 %) and hull, with repair/refuel warnings while docked.
 * Optional EDSM estimate of the whole system's value (shown as `FSS` and `MAP`).
 * Route: jumps and light years left, fuel needed (fitted on your own jumps), last-chance-to-scoop warning, scoop timer, optional neutron/white dwarf counter.

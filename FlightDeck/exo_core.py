@@ -458,6 +458,7 @@ class ExoState:
         self.unsold_carto: dict[tuple, int] = {}   # (systemaddress, bodyid) -> value
         self.sys_names: dict[int, str] = {}
         self.sys_pos: dict[int, tuple] = {}   # system address -> StarPos (ly)
+        self.vouchers: dict[str, int] = {}     # unredeemed vouchers per kind: bounty, bond, codex, data
         self.unsold_bio: list[tuple[str, int]] = []  # (species, value)
         self.last_sale = None  # (sale type, amount) for tests/insight
         # missions
@@ -570,6 +571,7 @@ class ExoState:
             self.sys_names[e["SystemAddress"]] = e.get("StarSystem", "")
             if isinstance(e.get("StarPos"), list) and len(e["StarPos"]) == 3:
                 self.sys_pos[e["SystemAddress"]] = tuple(float(v) for v in e["StarPos"])
+        self._voucher_event(ev, e)
         if ev == "Died":
             self.unsold_carto.clear()
             self.unsold_bio.clear()
@@ -894,6 +896,31 @@ class ExoState:
             items[k] = {"sell": int(it.get("SellPrice") or 0), "demand": int(it.get("Demand") or 0),
                         "demand_bracket": int(it.get("DemandBracket") or 0)}
         self.market = {"market_id": data.get("MarketID"), "items": items}
+
+    # RedeemVoucher "Type" -> our voucher kind
+    _VOUCHER_TYPES = {"bounty": "bounty", "combatbond": "bond", "codex": "codex", "scannable": "data",
+                      "settlement": "data", "trade": "data"}
+
+    def _voucher_event(self, ev, e):
+        """Unredeemed vouchers: bounties, combat bonds, codex (exobiology/xeno) and data link vouchers."""
+        add = None
+        if ev == "Bounty":
+            add = ("bounty", e.get("TotalReward", e.get("Reward")))
+        elif ev in ("FactionKillBond", "CapShipBond"):
+            add = ("bond", e.get("Reward"))
+        elif ev == "CodexEntry":
+            add = ("codex", e.get("VoucherAmount"))
+        elif ev == "DatalinkVoucher":
+            add = ("data", e.get("Reward"))
+        elif ev == "RedeemVoucher":
+            kind = self._VOUCHER_TYPES.get(str(e.get("Type", "")).lower())
+            if kind:
+                # never below zero: vouchers earned before the oldest journal are unknown
+                self.vouchers[kind] = max(0, self.vouchers.get(kind, 0) - int(e.get("Amount") or 0))
+        elif ev == "Died":
+            self.vouchers.clear()
+        if add and add[1]:
+            self.vouchers[add[0]] = self.vouchers.get(add[0], 0) + int(add[1])
 
     def carto_too_close(self) -> int:
         """Unsold cartographic data that Universal Cartographics here will not buy: data from systems
@@ -1467,7 +1494,7 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                "missions": st.mission_info(), "station": st.station_info(),
                "hold": st.hold(), "ship": st.ship_info(),
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
-                          "bio_n": len(st.unsold_bio)}}
+                          "bio_n": len(st.unsold_bio), "vouchers": sum(st.vouchers.values())}}
     if not st.system:
         return d
     bodies = [b for b in st.bodies.values() if b.scanned]

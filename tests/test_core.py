@@ -239,6 +239,19 @@ def test_ship_info_and_edsm_value():
     assert c.edsm_value([]) is None and c.edsm_value({"estimatedValue": 0}) is None
 
 
+def test_vouchers():
+    st = build()
+    for ev in ({"event": "Bounty", "TotalReward": 100000}, {"event": "FactionKillBond", "Reward": 20000},
+               {"event": "CodexEntry", "VoucherAmount": 50000}, {"event": "CodexEntry", "VoucherAmount": 50000},
+               {"event": "RedeemVoucher", "Type": "codex", "Amount": 50000},
+               {"event": "RedeemVoucher", "Type": "bounty", "Amount": 999999}):
+        st.journal(dict(ev, timestamp=fx.ts(60)))
+    assert st.vouchers == {"bounty": 0, "bond": 20000, "codex": 50000}
+    assert c.hud_data(st)["unsold"]["vouchers"] == 70000
+    st.journal({"timestamp": fx.ts(61), "event": "Died"})
+    assert c.hud_data(st)["unsold"]["vouchers"] == 0
+
+
 def test_route_boost_stars():
     st = build()
     st.route = fx.navroute()

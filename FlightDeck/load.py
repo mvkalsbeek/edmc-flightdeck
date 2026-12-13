@@ -1127,9 +1127,11 @@ class Plugin:
 
         # ---- unsold on board ----
         us = hd.get("unsold") or {}
-        tot = (us.get("carto") or 0) + (us.get("bio") or 0)
+        tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
         if tot > 0 and self.settings.get("show_unsold", True):
             small = f"{exo_core.fmt_cr(us.get('carto') or 0)} CARTO · {exo_core.fmt_cr(us.get('bio') or 0)} BIO"
+            if us.get("vouchers"):   # bounties, combat bonds, codex and data link vouchers
+                small += f" · {exo_core.fmt_cr(us['vouchers'])} VOUCH"
             tile("unsold", i_cr(pal["accent"]), exo_core.fmt_cr(tot), small)
         # ---- system ----
         sy = hd.get("system")
