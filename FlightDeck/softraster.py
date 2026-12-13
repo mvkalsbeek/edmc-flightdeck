@@ -143,10 +143,33 @@ def _shape(op):
     raise ValueError(f"unknown op {kind}")
 
 
-def render(width: int, height: int, ops: list, bg: str) -> list:
-    """Render ops over a solid background. Returns rows of '#rrggbb' strings."""
-    base = hex_rgb(bg)
-    px = [[list(base) for _ in range(width)] for _ in range(height)]
+def glow_field(width: int, height: int, bg: str, color: str, strength: float) -> list:
+    """A soft elliptical light: `color` mixed into `bg` by up to `strength` in the middle, fading
+    smoothly to pure `bg` at the edges. Returns rows of (r, g, b) tuples, usable as render(bg=...)."""
+    b, c = hex_rgb(bg), hex_rgb(color)
+    rx, ry = width / 2.0, height / 2.0
+    rows = []
+    for yy in range(height):
+        dy = (yy + 0.5 - ry) / ry
+        row = []
+        for xx in range(width):
+            dx = (xx + 0.5 - rx) / rx
+            d = math.sqrt(dx * dx + dy * dy)
+            t = max(0.0, 1.0 - d)
+            a = strength * t * t * (3 - 2 * t)          # smooth, feathered falloff
+            row.append((b[0] + (c[0] - b[0]) * a, b[1] + (c[1] - b[1]) * a, b[2] + (c[2] - b[2]) * a))
+        rows.append(row)
+    return rows
+
+
+def render(width: int, height: int, ops: list, bg) -> list:
+    """Render ops over a background: a colour ('#rrggbb') or rows of (r, g, b) of at least this size.
+    Returns rows of '#rrggbb' strings."""
+    if isinstance(bg, str):
+        base = hex_rgb(bg)
+        px = [[list(base) for _ in range(width)] for _ in range(height)]
+    else:
+        px = [[list(bg[yy][xx]) for xx in range(width)] for yy in range(height)]
     for op in ops:
         col = hex_rgb(op[-1])
         sd, (bx0, by0, bx1, by1) = _shape(op)

@@ -71,7 +71,7 @@ DEFAULTS = {
     "labels_on_change": True,    # backlight a tile for a moment when its value changes (old key name)
 }
 GLOW_IN, GLOW_HOLD, GLOW_OUT = 0.3, 0.6, 1.6   # backlight of a tile whose value changed (seconds)
-GLOW_MAX = 0.32                                 # how far the backlight mixes the row colour into the background
+GLOW_MAX = 0.45                                 # how far the backlight mixes the row colour into the background
 
 
 def glow_level(age: float) -> float:
@@ -205,7 +205,7 @@ class Plugin:
         self.plugin_dir = _here
         self.hardpoints = False
         self.label_seen: dict[str, tuple] = {}   # tile key -> (value, time it changed)
-        self._glow_bg = None                     # background colour for icons drawn on a lit-up tile
+        self._glow = None                        # glow under the tile being drawn: (key, field, left, top)
         self.cur_alpha = None
         self.labels_primed = False
         self._rows_anim: dict = {}     # row kind -> {"dir": +1/-1, "t0", "p0", "row", "pal", "set_cy"}
@@ -660,18 +660,26 @@ class Plugin:
             bg0 = pal["bg"]
 
             def f(x):
-                bg = self._glow_bg or bg0   # behind a lit-up tile the icon is rendered on the glow colour
-                k = (key, ic, bg)
+                side = int(ic + 2 * M)
+                ox, oy = int(round(x - M)), int(round(cy - ic / 2 - M))
+                gl = self._glow   # (glow key, field, left, top) while the tile is lit up
+                bg = bg0
+                k = (key, ic, bg0)
+                if gl is not None:
+                    gx, gy = ox - gl[2], oy - gl[3]
+                    fld = gl[1]
+                    if 0 <= gx and 0 <= gy and gy + side <= len(fld) and gx + side <= len(fld[0]):
+                        # render the icon on its piece of the glow, so it blends in seamlessly
+                        bg = [r[gx:gx + side] for r in fld[gy:gy + side]]
+                        k = (key, ic, gl[0], gx, gy)
                 hit = cache.get(k)
                 if hit is None:
                     REC["ops"], REC["texts"], REC["top"] = [], [], M
                     body(M)
-                    side = int(ic + 2 * M)
                     img = tk.PhotoImage(width=side, height=side)
                     img.put(softraster.photo_data(softraster.render(side, side, REC["ops"], bg)))
                     hit = cache[k] = (img, list(REC["texts"]))
                 img, texts = hit
-                ox, oy = x - M, cy - ic / 2 - M
                 cv.create_image(ox, oy, image=img, anchor="nw")
                 for tx, ty, t, font, col in texts:
                     cv.create_text(ox + tx, oy + ty, text=t, font=fonts[font], fill=col)
@@ -1543,17 +1551,19 @@ class Plugin:
                 set_row_cy(ycy)
                 g = gaps[ri_]
                 if glow > 0:
-                    # backlight: the row colour fades in behind the tile and out again
-                    lvl = round(glow * 8) / 8
-                    gbg = _mix(rp["bg"], rp["accent"], GLOW_MAX * lvl)
-                    cv.create_rectangle(x - g / 2 + 1, y0 + 3, x + w + g / 2 - 1, y0 + H - 4, fill=gbg, outline="")
-                    self._glow_bg = gbg
+                    # backlight: a soft light in the row colour fades in behind the tile and out again
+                    lvl = round(glow * 10) / 10
+                    gx0, gy0 = int(x - g / 2), y0 + 1
+                    gw, gh = int(w + g), H - 3
+                    self._glow = self._glow_image(gw, gh, lvl, rp) + (gx0, gy0)
+                    cv.create_image(gx0, gy0, image=self._glow[2], anchor="nw")
+                    self._glow = (self._glow[0], self._glow[1], gx0, gy0)
                     self._schedule_anim()   # keep rendering until the glow has faded out
                 if custom:
                     custom(x)
                 else:
                     icon(x)
-                    self._glow_bg = None
+                    self._glow = None
                     tx = x + ic + 6
                     if small:
                         cv.create_text(tx, cy - 1, text=big, anchor="sw", font=bf, fill=bc)
@@ -1573,6 +1583,20 @@ class Plugin:
             summary = [r[0] for r in lines if r[1] not in ("head", "bar") and r[0]][:4]
             self.panel_label.configure(text="\n".join(summary))
         self.dirty = False
+
+    def _glow_image(self, w, h, lvl, rp):
+        """(key, field, image) of a tile's backlight at level lvl, cached."""
+        key = ("glow", w, h, lvl, rp["bg"], rp["accent"])
+        cache = self.__dict__.setdefault("_slant_cache", {})
+        hit = cache.get(key)
+        if hit is None:
+            if len(cache) > 64:
+                cache.clear()
+            fld = softraster.glow_field(w, h, rp["bg"], rp["accent"], GLOW_MAX * lvl)
+            img = tk.PhotoImage(width=w, height=h)
+            img.put(softraster.photo_data([[softraster.rgb_hex(p) for p in r] for r in fld]))
+            hit = cache[key] = (key, fld, img)
+        return hit
 
     def _animate_rows(self, rows, pals, kinds, cys):
         """Add rows that are sliding away and give every row its progress (0 hidden .. 1 shown)."""
