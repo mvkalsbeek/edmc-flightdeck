@@ -290,3 +290,13 @@ if __name__ == "__main__":
                 fails += 1
                 print("FAIL", name, e)
     sys.exit(1 if fails else 0)
+
+
+def test_bio_total_adds_up_open_bodies():
+    st = build(fx.scenario_exploration() + fx.extra_bio())
+    d = c.hud_data(st)["system"]
+    open_ = [b for b in d["bio_list"] if not b["done"] and b["hi"] > 0]
+    assert len(open_) >= 2
+    bt = d["bio_total"]
+    assert bt["n"] == len(open_)
+    assert bt["lo"] == sum(b["lo"] for b in open_) and bt["hi"] == sum(b["hi"] for b in open_)

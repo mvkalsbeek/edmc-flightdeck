@@ -1528,18 +1528,19 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "bio_signals": sum(b.bio_count for b in bio_bodies), "bio_bodies": len(bio_bodies),
             "value": value_now + exo, "value_full": value_full + exo, "special": special,
             "edsm_value": st.edsm_values.get(st.address),
-            "best_bio": None,
+            "bio_total": None,
         }
-        best = None
+        # what the bio still open in this system is worth together (bodies not finished yet)
+        lo_t = hi_t = n_t = 0
         for b in bio_bodies:
             done = sum(1 for r in b.species.values() if r["stage"] >= 3)
             if done >= b.bio_count:
                 continue
             pv = predict_value(b)
-            if pv and (best is None or pv[1] > best[2]):
-                best = (b.short_name(st.system), pv[0], pv[1], b.bio_count)
-        if best:
-            d["system"]["best_bio"] = {"name": best[0], "lo": best[1], "hi": best[2], "n": best[3]}
+            if pv and pv[1] > 0:
+                lo_t, hi_t, n_t = lo_t + pv[0], hi_t + pv[1], n_t + 1
+        if n_t:
+            d["system"]["bio_total"] = {"lo": lo_t, "hi": hi_t, "n": n_t}
         # all bio bodies, most valuable first; finished bodies last
         bl = []
         for b in bio_bodies:

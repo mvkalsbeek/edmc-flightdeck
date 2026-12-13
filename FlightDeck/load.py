@@ -171,7 +171,7 @@ def pick_family(root, wanted, fallbacks):
 TILES = [  # (key, label in settings, row)
     ("unsold", "Unsold data (CR)", "Main bar"), ("star", "Star / scoopable", "Main bar"),
     ("bodies", "Bodies scanned", "Main bar"), ("firstdisc", "First discoveries", "Main bar"),
-    ("bio", "Bio signals", "Main bar"), ("est_best", "Best bio estimate", "Main bar"),
+    ("bio", "Bio signals", "Main bar"), ("est_best", "Bio estimate (system total)", "Main bar"),
     ("bio_list", "Bio bodies (value list)", "Main bar"),
     ("value", "System value", "Main bar"), ("route", "Route (jumps/ly)", "Main bar"),
     ("boost", "Neutron/white dwarf on route", "Main bar"), ("fuel", "Fuel", "Main bar"),
@@ -1218,11 +1218,10 @@ class Plugin:
             if sy["bio_signals"]:
                 tile("bio", i_leaf(BIO), str(sy["bio_signals"]), f"{sy['bio_bodies']}×" if sy["bio_bodies"] > 1 else "",
                      bc=BIO)
-            bb = sy.get("best_bio")
-            if bb and bb["hi"] > 0:
-                rng = exo_core.fmt_range(bb["lo"], bb["hi"])
-                tile("est_best", i_leaf_q(BIO), "≈" + rng, bb["name"].upper()[:8],
-                     bc=BIO if bb["hi"] >= 10_000_000 else pal["title"])
+            bt = sy.get("bio_total")
+            if bt and bt["n"] > 1:   # with one open body the list below already says it all
+                tile("est_best", i_leaf_q(BIO), "≈" + exo_core.fmt_range(bt["lo"], bt["hi"]), "TOTAL",
+                     bc=BIO if bt["hi"] >= 10_000_000 else pal["title"])
             bl = sy.get("bio_list") or []
             if bl:
                 # chips: body code on top, predicted value below, one dot per bio signal
