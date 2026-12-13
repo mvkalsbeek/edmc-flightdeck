@@ -739,9 +739,13 @@ class ExoState:
         now = time.monotonic() if now is None else now
         flags = s.get("Flags", 0) or 0
         flags2 = s.get("Flags2", 0) or 0
-        if s.get("Cargo") is not None:
+        self.in_srv = bool(flags & (1 << 26))
+        self.on_foot = bool(flags2 & 1)
+        # in the SRV (and on foot) Fuel and Cargo are the SRV's own: keep the ship's last values
+        in_ship = not (self.in_srv or self.on_foot)
+        if in_ship and s.get("Cargo") is not None:
             self.cargo_used = float(s["Cargo"])
-        fuel = s.get("Fuel") or {}
+        fuel = (s.get("Fuel") or {}) if in_ship else {}
         if fuel.get("FuelMain") is not None:
             self.fuel_main = fuel["FuelMain"]
         self.scooping = bool(flags & (1 << 11))
@@ -751,8 +755,6 @@ class ExoState:
             self.scoop_samples = [p for p in self.scoop_samples if now - p[0] <= 12][-30:]
         elif not self.scooping:
             self.scoop_samples = []
-        self.in_srv = bool(flags & (1 << 26))
-        self.on_foot = bool(flags2 & 1)
         if s.get("BodyName"):
             self.current_body_name = s["BodyName"]
             b = self.current_body()

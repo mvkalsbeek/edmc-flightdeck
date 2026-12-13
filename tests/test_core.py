@@ -300,3 +300,12 @@ def test_bio_total_adds_up_open_bodies():
     bt = d["bio_total"]
     assert bt["n"] == len(open_)
     assert bt["lo"] == sum(b["lo"] for b in open_) and bt["hi"] == sum(b["hi"] for b in open_)
+
+
+def test_srv_keeps_ship_fuel_and_cargo():
+    st = build(status=False)
+    st.status({"Flags": 1 << 1, "Flags2": 0, "Fuel": {"FuelMain": 31.5, "FuelReservoir": 0.6}, "Cargo": 12.0})
+    st.status({"Flags": 1 << 26, "Flags2": 0, "Fuel": {"FuelMain": 0.0, "FuelReservoir": 0.4}, "Cargo": 2.0})
+    assert st.in_srv and st.fuel_main == 31.5 and st.cargo_used == 12.0
+    st.status({"Flags": 0, "Flags2": 1, "Oxygen": 1.0})
+    assert st.on_foot and st.fuel_main == 31.5
