@@ -1129,6 +1129,21 @@ class Plugin:
                 return
             tile("hull", i_wrench(col or pal["accent"]), f"{hull * 100:.0f}%", "", bc=col)
 
+        def scoop_tile():
+            # while scooping: countdown until the tank is full, and the scoop rate
+            sco = hd.get("scoop")
+            if not sco:
+                return
+            eta = sco.get("eta")
+            if eta is None:
+                big, small = "…", ""
+            elif eta < 1:
+                big, small = "FULL", ""
+            else:
+                m, sec = divmod(int(round(eta)), 60)
+                big, small = f"{m}:{sec:02d}", f"+{sco['rate'] * 60:.1f}T/M"
+            tile("scoop_timer", i_stopwatch(pal["good"]), big, small, bc=pal["good"], sc=pal["good"])
+
         def hold_tile():
             hold = hd.get("hold")
             if not hold or not hold[0]:
@@ -1179,7 +1194,7 @@ class Plugin:
             cv.configure(width=per * 84 + 10, height=rows_n * 64 + 12)
             return
 
-        warns = []   # (key, icon, big, small, severity): shown in their own red row under the main bar
+        warns = []   # (key, icon, big, small, severity): the grey warnings row, always the bottom row
         # ---- unsold on board ----
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
@@ -1291,19 +1306,7 @@ class Plugin:
                     small = f"−{ri['need_total']:.0f}T " + ("✔" if ok else f"✖ {ri.get('reach', 0)}J")
                 tile("fuel", i_fuel(fuel / tank if tank else 1, col), f"{fuel:.0f}T", small,
                      bc=None if ok else pal["warn"], sc=pal["dim"] if ok else pal["warn"])
-            sco = hd.get("scoop")
-            if sco:
-                eta = sco.get("eta")
-                if eta is None:
-                    big, small = "…", ""
-                elif eta < 1:
-                    big, small = "FULL", ""
-                else:
-                    m, sec = divmod(int(round(eta)), 60)
-                    big = f"{m}:{sec:02d}"
-                    small = f"+{sco['rate'] * 60:.1f}T/M"
-                tile("scoop_timer", i_stopwatch(pal["good"]), big, small,
-                     bc=pal["good"], sc=pal["good"])
+            scoop_tile()
             # scoop and fuel warnings only matter while flying the ship: not landed, docked, in the SRV or on foot
             flying = not (self.state.landed or self.state.station is not None)
             if not flying:
@@ -1317,17 +1320,8 @@ class Plugin:
                 warns.append(("alerts", "alert", "FUEL", "NO SCOOP IN RANGE", "red"))
             hold_tile()   # after fuel, the scoop timer and fuel warnings
             hull_tile()
-        if not ri and hd.get("scoop"):
-            sco = hd["scoop"]
-            tank = sco.get("tank")
-            eta = sco.get("eta")
-            if eta is None:
-                big, small = "…", ""
-            else:
-                m, sec = divmod(int(round(eta)), 60)
-                big, small = (f"{m}:{sec:02d}", f"+{sco['rate'] * 60:.1f}T/M") if eta >= 1 else ("FULL", "")
-            tile("scoop_timer", i_stopwatch(pal["good"]), big, small, bc=pal["good"], sc=pal["good"])
         if not ri:
+            scoop_tile()
             hold_tile()
             hull_tile()
         # ---- missions ----
@@ -1386,7 +1380,7 @@ class Plugin:
                 tile("m_active", i_target(pal["good"]), title, " · ".join(bits), bc=pal["title"],
                      sc=pal["warn"] if urgent else pal["good"], bf=f_bigtext)
         pal = base_pal
-        # ---- station (while docked) ----
+        # ---- station (docked, or a targeted station in this system) ----
         si = hd.get("station")
         if si and self.settings.get("show_station", True):
             pal = palette(self.settings.get("station_accent", "#c59bff"), STATION_BG)
@@ -1553,7 +1547,7 @@ class Plugin:
         if not tiles:
             tile(None, i_star("", None), "—", "WAITING FOR JOURNAL")
 
-        # ---- layout: row 1 = system/route, row 2 = planet, missions last ----
+        # ---- layout: split the tiles into rows; _animate_rows orders them by ROW_RANK ----
         pad, gap = 12, 11
         rows, cur, row_pals, cur_pal = [], [], [], main_pal
         row_kinds, cur_kind = [], "main"
@@ -1570,11 +1564,6 @@ class Plugin:
             rows.append(cur)
             row_pals.append(cur_pal)
             row_kinds.append(cur_kind)
-        # mission row always at the bottom
-        order = sorted(range(len(rows)), key=lambda k: (k > 0, row_kinds[k] == "missions", k))
-        rows = [rows[k] for k in order]
-        row_pals = [row_pals[k] for k in order]
-        row_kinds = [row_kinds[k] for k in order]
         row_cy = [set_cy] * len(rows)
         rows, row_pals, row_kinds, row_cy, prog = self._animate_rows(rows, row_pals, row_kinds, row_cy)
         self.row_boxes = []   # (kind, x, y, w, h) per drawn row, for screenshots/tests

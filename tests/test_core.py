@@ -282,19 +282,6 @@ def test_new_species_log_discards_unfinished_one():
     assert all(r["stage"] >= 3 for r in finished) and b.species["Tussock Demo"]["stage"] == 0
 
 
-if __name__ == "__main__":
-    fails = 0
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            try:
-                fn()
-                print("ok  ", name)
-            except AssertionError as e:
-                fails += 1
-                print("FAIL", name, e)
-    sys.exit(1 if fails else 0)
-
-
 def test_bio_total_adds_up_open_bodies():
     st = build(fx.scenario_exploration() + fx.extra_bio())
     d = c.hud_data(st)["system"]
@@ -312,3 +299,77 @@ def test_srv_keeps_ship_fuel_and_cargo():
     assert st.in_srv and st.fuel_main == 31.5 and st.cargo_used == 12.0
     st.status({"Flags": 0, "Flags2": 1, "Oxygen": 1.0})
     assert st.on_foot and st.fuel_main == 31.5
+
+
+def _body(**kw):
+    """One scanned body (BodyID 1) in SYS_A, built from a synthetic Scan event."""
+    st = build([fx.fsdjump(fx.SYS_A, 1), fx.planet_scan(fx.SYS_A, 2, 1, "1", **kw)], status=False)
+    return st.bodies[1]
+
+
+def test_species_rules_are_consistent():
+    atms, bts = set(c._ATM.values()), set(c._BT.values())
+    for sp, (a, tmin, tmax, gmax, bt, vreq) in c.SPECIES_RULES.items():
+        assert sp in c.SPECIES_VALUE, f"{sp}: no value"
+        assert c._genus_of(sp) in c.GENUS_RANGE_M, f"{sp}: no colony range"
+        assert a is c.ANY or set(a) <= atms, f"{sp}: unknown atmosphere {a}"
+        assert bt is c.ANY or set(bt.split()) <= bts, f"{sp}: unknown body type {bt}"
+        assert 0 <= tmin <= tmax and gmax > 0, f"{sp}: bad range"
+        assert vreq in (None, "any", "far") or vreq.islower(), f"{sp}: bad volcanism rule {vreq}"
+
+
+def test_predict_species_keeps_known_valid_species():
+    # bodies with conditions where these species are known to grow: tightening a rule must not drop them
+    cases = [
+        (dict(cls="High metal content body", atmo_type="CarbonDioxide", temp=185.0, gravity_g=0.12),
+         {"Bacterium Aurasus", "Stratum Tectonicas", "Tussock Caputus", "Osseus Fractus"}),
+        (dict(cls="Rocky body", atmo_type="Ammonia", atmo="thin ammonia atmosphere", temp=170.0, gravity_g=0.1),
+         {"Bacterium Alcyoneum", "Stratum Laminamus", "Tussock Catena"}),
+        (dict(cls="Icy body", atmo_type="Neon", atmo="thin neon atmosphere", temp=50.0, gravity_g=0.05),
+         {"Bacterium Acies", "Fonticulua Segmentatus"}),
+        (dict(cls="Rocky body", atmo_type="Helium", atmo="thin helium atmosphere", temp=40.0, gravity_g=0.05),
+         {"Bacterium Nebulus"}),
+    ]
+    for kw, expected in cases:
+        got = set(c.predict_species(_body(**kw)))
+        assert expected <= got, f"{kw}: missing {expected - got}"
+    # high gravity rules out the low-gravity genera, not Stratum Tectonicas
+    got = c.predict_species(_body(atmo_type="CarbonDioxide", temp=200.0, gravity_g=0.4))
+    assert "Stratum Tectonicas" in got and not any(s.startswith(("Aleoida", "Tussock")) for s in got)
+    # Bacterium Tela needs volcanism
+    assert "Bacterium Tela" not in c.predict_species(_body())
+    assert "Bacterium Tela" in c.predict_species(_body(volcanism="minor silicate vapour geysers volcanism"))
+    # no atmosphere or not landable: no prediction
+    assert c.predict_species(_body(atmo_type="", atmo="")) == []
+    assert c.predict_species(_body(landable=False)) == []
+
+
+def test_fuel_model_fits_own_jumps():
+    st = c.ExoState()
+    assert st.fuel_model() is None                       # no jumps yet
+    st.jumps = [(d, 0.01 * d ** 2.2) for d in (10.0, 20.0, 30.0, 40.0, 50.0)]
+    cc, p = st.fuel_model()
+    assert abs(p - 2.2) < 1e-9 and abs(cc - 0.01) < 1e-9
+    st.jumps = st.jumps[:3]                              # too few jumps to fit: exponent from the FSD size
+    assert st.fuel_model()[1] == 2.45
+
+
+def test_uc_does_not_buy_data_within_20_ly():
+    st = build(status=False)
+    here = st.address
+    st.sys_pos.update({here: (0.0, 0.0, 0.0), 1: (19.9, 0.0, 0.0), 2: (20.0, 0.0, 0.0)})
+    st.unsold_carto = {(here, 1): 100, (1, 1): 200, (2, 1): 400, (3, 1): 800}   # system 3: position unknown
+    assert st.carto_too_close() == 300
+
+
+if __name__ == "__main__":   # keep this block last: tests defined below it would never run
+    fails = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print("ok  ", name)
+            except Exception as e:   # an error counts as a failure too, and the other tests still run
+                fails += 1
+                print("FAIL", name, type(e).__name__, e)
+    sys.exit(1 if fails else 0)
