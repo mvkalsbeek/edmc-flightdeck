@@ -12,6 +12,7 @@ First public release.
 * Exobiology: species prediction per body, sample pips, value in progress, sample distance and compass.
 * Planet: gravity, temperature and atmosphere, solar day and orbit, local time after a one-time calibration, `FIRST FOOTFALL!` only when it is still available.
 * Station: pad and distance, where to sell your data (UC/Vista Genomics), services, faction, cargo value at this market.
+* Own icon per station type (ring station, outpost, fleet carrier, megaship, asteroid base, construction site, settlement, surface port, surface outpost).
 * Station row also for a targeted station in the current system, from your own last visit, or EDSM (own setting, marked in the row).
 * Missions: next expiry, destinations, mission cargo and passengers, active mission.
 * One consistent icon language: 12-unit grid, one stroke weight, outline style.

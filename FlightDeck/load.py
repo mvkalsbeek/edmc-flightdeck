@@ -928,20 +928,81 @@ class Plugin:
                     box(*P(x, 2, 2), *P(x, 10, 10), col)
             return soft(("allegiance", a, col), body)
 
-        def i_station(col, target=False):
-            # ring station with its docking slot; targeted: smaller, inside target-lock corners
+        def station_kind(stype):
+            t = (stype or "").lower()
+            if t in ("onfootsettlement",):
+                return "settlement"
+            if t in ("craterport", "surfacestation"):
+                return "surfaceport"
+            if t == "crateroutpost":
+                return "surfaceoutpost"
+            if t == "outpost":
+                return "outpost"
+            if t == "fleetcarrier":
+                return "carrier"
+            if t == "megaship":
+                return "megaship"
+            if t == "asteroidbase":
+                return "asteroid"
+            if "construction" in t:
+                return "construction"
+            return "ring"     # Coriolis, Orbis, Ocellus, Dodec and anything unknown
+
+        def i_station(col, target=False, stype=""):
+            # one icon per station type; targeted: the same icon smaller, inside target-lock corners
+            kind = station_kind(stype)
+            k = 0.62 if target else 1.0
+
             def body(x):
-                cx0, cy0 = P(x, 6, 6)
-                if not target:
-                    ring(cx0, cy0, 5.4 * u, col)
-                    box(*P(x, 3.6, 5), *P(x, 8.4, 7), col)
-                    return
-                ring(cx0, cy0, 3.4 * u, col)
-                box(*P(x, 4.5, 5.4), *P(x, 7.5, 6.6), col)
-                for (ax, ay), (dx, dy) in (((0, 0), (1, 1)), ((12, 0), (-1, 1)), ((0, 12), (1, -1)),
-                                           ((12, 12), (-1, -1))):
-                    ln(*pts(x, (ax, ay + 3 * dy), (ax, ay), (ax + 3 * dx, ay)), col=col)
-            return soft(("station", col, target), body)
+                def S(gx, gy):   # grid point, scaled around the centre for the target variant
+                    return P(x, 6 + (gx - 6) * k, 6 + (gy - 6) * k)
+
+                def SP(*grid):
+                    out = []
+                    for g in grid:
+                        out += S(*g)
+                    return out
+                if kind == "ring":            # ring station with its docking slot
+                    ring(*S(6, 6), 5.4 * u * k, col)
+                    box(*S(3.6, 5), *S(8.4, 7), col)
+                elif kind == "outpost":       # spine with habitat and docking modules
+                    ln(*SP((6, 0.6), (6, 11.4)), col=col)
+                    box(*S(2.4, 2.6), *S(9.6, 5.6), col)
+                    box(*S(3.8, 7.6), *S(8.2, 10), col)
+                elif kind == "carrier":       # flat-deck hull with bridge tower
+                    poly(SP((0.6, 6.4), (11.4, 6.4), (10.4, 9.4), (1.6, 9.4)), col)
+                    box(*S(6.6, 2.6), *S(9, 6.4), col)
+                elif kind == "megaship":      # long hull with a row of hatches
+                    poly(SP((0.6, 6), (2.6, 4), (11.4, 4), (11.4, 8), (2.6, 8)), col)
+                    for gx in (4.6, 7, 9.4):
+                        dot(*S(gx, 6), 0.9 * u * k, col)
+                elif kind == "asteroid":      # rock with a docking slot
+                    poly(SP((1.2, 4.6), (4, 1.4), (6.4, 3), (9.8, 1.6), (11.2, 6.6), (8.6, 10.8), (4.6, 9.6),
+                            (1.2, 8.6)), col)
+                    box(*S(4.4, 5.4), *S(7.6, 6.8), col)
+                elif kind == "construction":  # scaffold frame
+                    box(*S(1.4, 1.4), *S(10.6, 10.6), col)
+                    ln(*SP((1.4, 1.4), (10.6, 10.6)), col=col)
+                    ln(*SP((10.6, 1.4), (1.4, 10.6)), col=col)
+                elif kind == "settlement":    # dome on the horizon
+                    ln(*SP((0.4, 9.6), (11.6, 9.6)), col=col)
+                    arc(*S(6, 9.6), 4.4 * u * k, 0, 180, col)
+                    dot(*S(6, 3.2), 0.9 * u * k, col)
+                elif kind == "surfaceport":   # crater with the port's pad in the middle
+                    ln(*SP((0.4, 5), (2.2, 5)), col=col)
+                    ln(*SP((9.8, 5), (11.6, 5)), col=col)
+                    arc(*S(6, 5), 3.8 * u * k, 180, 180, col)
+                    ln(*SP((4.2, 6.4), (7.8, 6.4)), col=col)
+                else:                         # surface outpost: building and mast on the horizon
+                    ln(*SP((0.4, 10.4), (11.6, 10.4)), col=col)
+                    box(*S(1.8, 6), *S(6.6, 10.4), col)
+                    ln(*SP((9.2, 10.4), (9.2, 3.2)), col=col)
+                    dot(*S(9.2, 2.2), 1.1 * u * k, col)
+                if target:
+                    for (ax, ay), (dx, dy) in (((0, 0), (1, 1)), ((12, 0), (-1, 1)), ((0, 12), (1, -1)),
+                                               ((12, 12), (-1, -1))):
+                        ln(*pts(x, (ax, ay + 3 * dy), (ax, ay), (ax + 3 * dx, ay)), col=col)
+            return soft(("station", kind, col, target), body)
 
         def i_upload(col):
             def body(x):
@@ -1021,6 +1082,15 @@ class Plugin:
                 ("all", i_allegiance("Alliance", pal["accent"])), ("ind", i_allegiance("Independent", pal["accent"])),
                 ("other", i_allegiance("", pal["accent"])),
                 ("station", i_station(pal["accent"])), ("target stn", i_station(pal["accent"], True)),
+                ("outpost", i_station(pal["accent"], stype="Outpost")),
+                ("carrier", i_station(pal["accent"], stype="FleetCarrier")),
+                ("megaship", i_station(pal["accent"], stype="MegaShip")),
+                ("asteroid", i_station(pal["accent"], stype="AsteroidBase")),
+                ("constr.", i_station(pal["accent"], stype="SpaceConstructionDepot")),
+                ("settlement", i_station(pal["accent"], stype="OnFootSettlement")),
+                ("surf. port", i_station(pal["accent"], stype="CraterPort")),
+                ("surf. outp", i_station(pal["accent"], stype="CraterOutpost")),
+                ("tgt carrier", i_station(pal["accent"], True, "FleetCarrier")),
                 ("upload", i_upload(pal["accent"])),
                 ("wrench", i_wrench(pal["accent"])), ("bolt", i_bolt(pal["accent"])),
                 ("arrow", i_arrow(pal["accent"], 40)),
@@ -1235,7 +1305,7 @@ class Plugin:
                 bits.append("?")   # services unknown: never visited and no online data
             elif si["source"] == "edsm":
                 bits.append("EDSM")   # third-party data is always marked
-            tile("s_name", i_station(pal["accent"], si["target"]), name, " · ".join(bits), bf=f_bigtext)
+            tile("s_name", i_station(pal["accent"], si["target"], si["type"]), name, " · ".join(bits), bf=f_bigtext)
             h = si["has"]
             # what you carry but cannot sell here
             carried = (("UC", si["carto"], h["uc"]), ("VISTA", si["bio"], h["vg"]))
