@@ -135,7 +135,10 @@ Do all of these before you call a change finished:
 2. Build the zip from that commit: `git archive --format=zip --prefix=FlightDeck/ --add-file=LICENSE --prefix= -o dist/FlightDeck-X.Y.Z.zip HEAD FlightDeck`. The MIT licence must be inside the zip. The zip holds the commit id, so the same commit always gives the same SHA256 and any new commit a new zip.
 3. Upload the zip to VirusTotal; its link is `https://www.virustotal.com/gui/file/<sha256>`. Install the zip in EDMC and try it.
 4. Tag the commit `vX.Y.Z` and publish a GitHub release with the zip attached (`gh release create`).
-5. Update `plugins/FlightDeck.json` in [EDCD/EDMC-Plugin-Registry](https://github.com/EDCD/EDMC-Plugin-Registry) with a PR (one file per PR, see its `docs/CONTRIBUTING.md`): `pluginVer`, `pluginZip`, `pluginHash`, `pluginVT`, `pluginLastUpdate` and `pluginLastTestedEDMC`. Its standards (`docs/STANDARDS.md`) apply to every release.
+5. Update `plugins/FlightDeck.json` in [EDCD/EDMC-Plugin-Registry](https://github.com/EDCD/EDMC-Plugin-Registry) with a PR (one file per PR, see its `docs/CONTRIBUTING.md`): `pluginVer`, `pluginZip`, `pluginHash`, `pluginVT`, `pluginLastUpdate` and `pluginLastTestedEDMC`. Its standards (`docs/STANDARDS.md`) apply to every release. Every release needs this PR: EDMC does not pick up new versions from our repo.
+   * The PR changes only `plugins/FlightDeck.json`, never `master_plugin_list.json` (the registry regenerates it after the merge).
+   * It is merged automatically, without a reviewer, when all its checks pass (zip downloads, SHA256 matches `pluginHash`, VirusTotal clean, `pluginVT` points at the same hash), `pluginVer` is higher than the listed one, `pluginZip` is attached to a release of this repo, the PR is opened by the repo owner or a GitHub user in `pluginAuthors`, and `pluginName`, `pluginDirName`, `pluginMainLink`, `pluginAuthors` and `pluginLicense` are unchanged. The PR's "Auto-merge eligibility" check lists any condition that fails. Changing one of those five fields on purpose means a manual review.
+   * Keep `autoUpdateEnabled` and `autoInstallEnabled` at `false` until the registry says EDMC supports them. EDMC's future auto-update compares the plugin's `VERSION` with `pluginVer`, which is why `VERSION` must stay strict semver.
 
 ## Domain notes
 
