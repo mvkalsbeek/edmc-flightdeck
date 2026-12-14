@@ -471,6 +471,9 @@ class ExoState:
         self.station: dict | None = None
         # bodies with a settlement: Scan says WasFootfalled false there, but that flag is unreliable
         self.footfall_taken: set[tuple] = set()
+        # the current system has a population (also colonised systems): WasFootfalled false is not trusted
+        # there either, because the journal does not say which bodies carry settlements until you approach one
+        self.populated = False
         # bodies you stepped out on yourself: the first footfall is yours, so it is no longer available,
         # but your exobiology there still earns the x5 bonus (the game pays it on bodies not footfalled at scan)
         self.own_footfall: set[tuple] = set()
@@ -600,6 +603,7 @@ class ExoState:
         if ev in ("FSDJump", "Location", "CarrierJump"):
             if e.get("SystemAddress") != self.address:
                 self.reset_system(e.get("StarSystem", ""), e.get("SystemAddress"))
+            self.populated = (e.get("Population") or 0) > 0
             if ev == "Location" or ev == "CarrierJump":
                 body = e.get("Body")
                 if e.get("BodyType") == "Planet":
@@ -649,7 +653,8 @@ class ExoState:
             b.temp = e.get("SurfaceTemperature", 0) or 0
             b.was_discovered = e.get("WasDiscovered", True)
             b.was_mapped = e.get("WasMapped", True)
-            b.was_footfalled = e.get("WasFootfalled", True) or (self.address, b.id) in self.footfall_taken
+            b.was_footfalled = (e.get("WasFootfalled", True) or self.populated
+                                or (self.address, b.id) in self.footfall_taken)
             b.atmo_type = e.get("AtmosphereType", "") or ""
             b.volcanism = e.get("Volcanism", "") or ""
             b.dist_ls = e.get("DistanceFromArrivalLS", 0) or 0

@@ -213,6 +213,13 @@ def test_footfall_state():
     assert c.hud_data(st)["planet"]["footfall"] is False
     st.journal(fx.planet_scan(fx.SYS_A, 51, 1, "1", discovered=False))
     assert c.hud_data(st)["planet"]["footfall"] is False
+    # a populated (or colonised) system: WasFootfalled false is not trusted before you reach a settlement
+    ev = fx.scenario_exploration()
+    ev = [dict(e, Population=12000) if e["event"] == "FSDJump" and e["SystemAddress"] == fx.SYS_A["addr"] else e
+          for e in ev]
+    st = build(ev)
+    assert c.hud_data(st)["planet"]["footfall"] is False
+    assert "first_footfall" not in _kinds(st)
     # stepping out yourself takes it too, but what you analyse there still earns the x5 bonus
     st = build()
     st.journal({"timestamp": fx.ts(52), "event": "Disembark", "SRV": False, "OnPlanet": True, "BodyID": 1,

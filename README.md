@@ -49,7 +49,7 @@ Always the bottom row, under the mission row too. It slides out when a warning c
 | **Honk** | `HONK! · DISCOVERY SCAN` (amber): you have not done a discovery scan in this system yet. Only while you fly the ship. |
 | **No repair** | Docked with a damaged hull at a station that cannot repair. |
 | **No refuel** | Docked with fuel to take on at a station without refuel. |
-| **First footfall** | `FIRST FOOTFALL!` in blue, on the planet you are at, when nobody has set foot there yet, so exobiology is worth ×5. Bodies with a settlement never show it: the game reports them as not footfalled, but that flag is not reliable there. |
+| **First footfall** | `FIRST FOOTFALL!` in blue, on the planet you are at, when nobody has set foot there yet, so exobiology is worth ×5. Bodies with a settlement and planets in populated or colonised systems never show it: the game reports them as not footfalled, but that flag is not reliable there. |
 
 ### Station row (purple, while docked or with a station targeted)
 ![Station row](docs/screenshots/row-station.png)

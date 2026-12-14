@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* Fix: no more first footfall warning (or ×5 exobio estimate) in populated or colonised systems. The game marks planets there as never visited even when they have settlements, and the journal only says which planet has a settlement once you approach one.
+
 ## 1.0.0 (2026-12-13)
 
 First public release.

@@ -150,6 +150,6 @@ Do all of these before you call a change finished:
   * `Flags` bit 26: in SRV
   * `Flags2` bit 0: on foot
   * `GuiFocus`: hide the bar on the galaxy and system map
-* Exobiology: species values are in `SPECIES_VALUE`, minimum colony distances in `GENUS_RANGE_M`. The ×5 first-footfall bonus applies when the body's `WasFootfalled` was false, and stays when you make that first footfall yourself (`own_footfall`).
+* Exobiology: species values are in `SPECIES_VALUE`, minimum colony distances in `GENUS_RANGE_M`. The ×5 first-footfall bonus applies when the body's `WasFootfalled` was false, and stays when you make that first footfall yourself (`own_footfall`). `WasFootfalled: false` is not trusted on bodies with a settlement (`ApproachSettlement`, `footfall_taken`) nor anywhere in a populated or colonised system (`Population` > 0, `ExoState.populated`).
 * Species prediction rules (`SPECIES_RULES`) are approximate. If you tighten them, keep `test_predict_species_keeps_known_valid_species` green and add the case you know to it.
 * Solar day: `1/(1/P − 1/T)`, where `P` is the sidereal rotation and `T` is the orbital period, around the star, of the branch the body sits in. That can be a barycentre's period from `ScanBaryCentre`. Local time requires a user calibration, because the journal has no rotation phase.
