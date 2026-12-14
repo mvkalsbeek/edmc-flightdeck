@@ -66,6 +66,7 @@ DEFAULTS = {
     "show_station": True,
     "edsm_value": True,          # EDSM's estimated system value under the value tile (third-party, marked)
     "online_stations": True,     # look up a targeted station you never visited on EDSM (third-party data, marked)
+    "edsm_bodies": True,         # planet row from EDSM for a planet you did not scan (third-party data, marked)
     "only_when_game_focused": True,
     "hide_on_maps": True,
     "combat_mode": "dim",        # dim | hide | off, when hardpoints are deployed
@@ -94,6 +95,7 @@ ROW_ANIM_S = 0.38   # seconds for a row to slide out from / back behind the row 
 ROW_RANK = {"main": 0, "station": 1, "planet": 2, "other": 3, "missions": 4, "warnings": 5}
 EDSM_STATIONS = "https://www.edsm.net/api-system-v1/stations"
 EDSM_VALUE = "https://www.edsm.net/api-system-v1/estimated-value"
+EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"
 LOOKUP_RETRY = 600   # seconds before asking EDSM again about a system after a failure
 COMBAT_DIM = 0.35   # opacity factor in combat mode "dim"
 # tiles that light up briefly when their value changes (not clocks and timers, which change all the time)
@@ -245,15 +247,15 @@ class Plugin:
     # ---------------- online station lookup ----------------
     def maybe_lookup(self):
         """Ask EDSM what the game cannot tell (each behind its own setting, results marked EDSM):
-        the stations in this system when a targeted station is unknown, and the system's estimated value."""
-        if self.settings.get("online_stations", True):
-            w = self.state.wants_online()
-            if w and w[1]:
-                self._lookup("stations", EDSM_STATIONS, *w)
-        if self.settings.get("edsm_value", True):
-            w = self.state.wants_value()
-            if w and w[1]:
-                self._lookup("value", EDSM_VALUE, *w)
+        the stations in this system when a targeted station is unknown, the system's estimated value,
+        and the bodies of this system when you are near a planet you did not scan."""
+        for setting, kind, url, wants in (("online_stations", "stations", EDSM_STATIONS, self.state.wants_online),
+                                          ("edsm_value", "value", EDSM_VALUE, self.state.wants_value),
+                                          ("edsm_bodies", "bodies", EDSM_BODIES, self.state.wants_bodies)):
+            if self.settings.get(setting, True):
+                w = wants()
+                if w and w[1]:
+                    self._lookup(kind, url, *w)
 
     def _lookup(self, kind, url, addr, name):
         now = time.monotonic()
@@ -274,7 +276,7 @@ class Plugin:
         except Exception as e:   # offline, EDSM down, bad answer: just show what we know
             logger.info(f"EDSM {kind} lookup for {name} failed: {e}")
             return
-        summary = data if kind == "value" else f"{len((data or {}).get('stations') or [])} stations" \
+        summary = data if kind == "value" else f"{len((data or {}).get(kind) or [])} {kind}" \
             if isinstance(data, dict) else type(data).__name__
         logger.info(f"EDSM {kind} lookup for {name}: {str(summary)[:300]}")
         self._online_results.append((kind, addr, data))
@@ -1437,6 +1439,7 @@ class Plugin:
             pal = palette(self.settings.get("planet_accent", "#4fd46a"), PLANET_BG)
             BIO = "#d9ff8f"   # lighter lime so bio stands out in the green row
             tiles.append(("ROW", pal, "planet"))  # separator
+            row_start = len(tiles)
             g = f"{pl['gravity']:.2f}G" if pl["gravity"] is not None else pl["name"]
             gcol = pal["warn"] if (pl["gravity"] or 0) > 2.5 else None
             tile("p_gravity", i_planet(pal["accent"], pl["landed"]), g, "",
@@ -1519,6 +1522,13 @@ class Plugin:
                     icon = i_arrow(col, smp["bearing"] - smp["heading"])
                 tile("p_sample", icon, f"{smp['dist']:.0f}M", ("≥" if ok else "<") + f"{smp['need']}",
                      bc=col, sc=col)
+            if pl.get("source") == "edsm":
+                # third-party data is always marked: on the first planet tile shown (whichever tiles are on)
+                for i in range(row_start, len(tiles)):
+                    t = tiles[i]
+                    if t[5] is None:   # not a custom-drawn tile
+                        tiles[i] = t[:2] + ((f"{t[2]} · " if t[2] else "") + "EDSM",) + t[3:]
+                        break
         # ---- warnings: own grey row at the bottom, each warning's backlight keeps pulsing ----
         # exo_core decides which warnings apply; this only draws them (WARNING_LOOK)
         warns = hd.get("warnings") or []
@@ -1821,10 +1831,8 @@ class Plugin:
                     self.dirty = True
                 while self._online_results:
                     kind, addr, data = self._online_results.pop(0)
-                    if kind == "stations":
-                        self.state.set_online_stations(addr, data)
-                    else:
-                        self.state.set_edsm_value(addr, data)
+                    {"stations": self.state.set_online_stations, "value": self.state.set_edsm_value,
+                     "bodies": self.state.set_online_bodies}[kind](addr, data)
                     self.dirty = True
                 want = float(self.settings["alpha"])
                 if self.settings.get("combat_mode") == "dim" and self.hardpoints:
@@ -1943,6 +1951,7 @@ def plugin_prefs(parent, cmdr, is_beta):
         "show_station": tk.BooleanVar(value=s.get("show_station", True)),
         "online_stations": tk.BooleanVar(value=s.get("online_stations", True)),
         "edsm_value": tk.BooleanVar(value=s.get("edsm_value", True)),
+        "edsm_bodies": tk.BooleanVar(value=s.get("edsm_bodies", True)),
         "accent": tk.StringVar(value=s.get("accent", "#ff7100")),
         "mission_accent": tk.StringVar(value=s.get("mission_accent", "#3fb6ff")),
         "station_accent": tk.StringVar(value=s.get("station_accent", "#c59bff")),
@@ -1974,6 +1983,7 @@ def plugin_prefs(parent, cmdr, is_beta):
                       ("show_station", "Show station row (while docked or with a station targeted)"),
                       ("online_stations", "Use EDSM (third-party data) for targeted stations you never visited"),
                       ("edsm_value", "Use EDSM (third-party data) for the estimated system value"),
+                      ("edsm_bodies", "Use EDSM (third-party data) for planets you did not scan"),
                       ("labels_on_change", "Light up a tile briefly when its value changes")]:
         Chk(frame, text=text, variable=P.vars[key]).grid(row=r, column=0, columnspan=2, sticky="w", padx=10)
         r += 1
@@ -2041,6 +2051,13 @@ def prefs_changed(cmdr, is_beta):
                 s[key] = bool(var.get())
         except (ValueError, tk.TclError):
             pass
+    # an EDSM lookup switched off: drop what it brought, so the bar shows game data only at once
+    for key, kind, store in (("online_stations", "stations", P.state.online_stations),
+                             ("edsm_value", "value", P.state.edsm_values),
+                             ("edsm_bodies", "bodies", P.state.online_bodies)):
+        if not s.get(key, True):
+            store.clear()
+            P._lookups = {k: t for k, t in P._lookups.items() if k[0] != kind}   # ask again when switched on
     P.save_settings()
     if P.root is not None:
         P.build_overlay()

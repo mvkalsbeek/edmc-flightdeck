@@ -62,6 +62,10 @@ def scenario(name):
         st.journal({"timestamp": fx.ts(42), "event": "FSSSignalDiscovered", "SystemAddress": fx.SYS_A["addr"],
                     "SignalName": "Nowhere Hub", "SignalType": "Outpost", "IsStation": True})
         st.set_online_stations(fx.SYS_A["addr"], fx.edsm_stations())
+        # ...near a planet you did not scan: its planet row comes from EDSM as well
+        st.journal({"timestamp": fx.ts(43), "event": "ApproachBody", "StarSystem": fx.SYS_A["name"],
+                    "SystemAddress": fx.SYS_A["addr"], "Body": fx.SYS_A["name"] + " 6", "BodyID": 6})
+        st.set_online_bodies(fx.SYS_A["addr"], fx.edsm_bodies())
         st.status({"Flags": (1 << 4), "Flags2": 0, "Fuel": {"FuelMain": 24.0},
                    "Destination": {"System": fx.SYS_A["addr"], "Body": 12, "Name": "Nowhere Hub"}})
     elif name == "scoop":
@@ -159,6 +163,6 @@ if __name__ == "__main__":
     shoot("full", rows={"main": "row-main.png", "planet": "row-planet.png", "missions": "row-missions.png",
                         "warnings": "row-warnings-footfall.png"})
     shoot("docked", rows={"station": "row-station.png"})
-    shoot("target", rows={"station": "row-station-target.png"})
+    shoot("target", rows={"station": "row-station-target.png", "planet": "row-planet-edsm.png"})
     shoot_icons()
     shoot_settings()

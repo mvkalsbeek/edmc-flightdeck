@@ -176,3 +176,19 @@ def edsm_stations():
          "controllingFaction": {"id": 3, "name": "Demo Free Traders"},
          "updateTime": {"information": "2026-11-30 12:00:00"}},
         {"id": 8, "name": "Broken Entry"}, "not a station"]}
+
+
+def edsm_bodies():
+    """A made-up answer in the shape of EDSM's api-system-v1/bodies (units as EDSM gives them)."""
+    return {"id": 1, "name": SYS_A["name"], "bodies": [
+        {"id": 70, "bodyId": 6, "name": SYS_A["name"] + " 6", "type": "Planet", "subType": "Rocky body",
+         "parents": [{"Planet": 7}, {"Star": 0}], "distanceToArrival": 1200, "isLandable": True,
+         "gravity": 0.31, "earthMasses": 0.04, "radius": 1800.0, "surfaceTemperature": 172,
+         "surfacePressure": 0.02, "volcanismType": "No volcanism", "atmosphereType": "Thin Carbon dioxide",
+         "terraformingState": "Not terraformable", "orbitalPeriod": 2.5, "rotationalPeriod": 2.5,
+         "rotationalPeriodTidallyLocked": True,
+         "materials": {"Iron": 19.5, "Polonium": 1.2, "Tin": 1.4}},
+        {"id": 71, "bodyId": 7, "name": SYS_A["name"] + " 7", "type": "Planet", "subType": "Gas giant",
+         "parents": [{"Star": 0}], "orbitalPeriod": 400.0, "atmosphereType": "No atmosphere"},
+        {"id": 72, "bodyId": 0, "name": SYS_A["name"] + " A", "type": "Star", "subType": "K (Yellow-Orange) Star"},
+        {"id": 73, "name": "No body id", "type": "Planet"}, "not a body"]}

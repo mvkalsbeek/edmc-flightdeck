@@ -77,6 +77,12 @@ Cargo value only appears while docked.
 ### Planet row (green, near or on a planet)
 ![Planet row](docs/screenshots/row-planet.png)
 
+Where the planet's data comes from:
+1. **Your own scan** (FSS, or the scan when you arrive in a system). This is always used when you have it.
+2. **EDSM** (explicit setting, on by default), for a planet you did not scan. In the bubble you rarely scan planets yourself. The first tile then says `EDSM`. FlightDeck asks EDSM once per system for its bodies, when you are near a planet you did not scan. Only the physical data comes from EDSM: gravity, temperature, atmosphere, day and orbit, and materials. First discovery, first footfall and bio signals stay game data only, and EDSM bodies never count towards your system or unsold value. Switch it off in Settings to use game data only.
+
+![Planet row with data from EDSM](docs/screenshots/row-planet-edsm.png)
+
 | Tile | What it shows |
 |---|---|
 | **Gravity** | Surface gravity (red above 2.5 g) and whether you are landed. |
@@ -125,11 +131,12 @@ Open **EDMC → Settings → FlightDeck**:
 * Every tile can be switched on or off.
 * **Hardpoints deployed**: `dim` (default) fades the bar while your hardpoints are out, `hide` hides it, `off` does nothing.
 * **Light up on change**: when a value changes, a soft light in the row's colour glows up behind its tile and fades out again.
-* **Use EDSM** (third-party data, each on by default and recognisable in the bar: `EDSM` in the station row, `FSS`/`MAP` in the value tile):
+* **Use EDSM** (third-party data, each on by default and recognisable in the bar: `EDSM` in the station and planet rows, `FSS`/`MAP` in the value tile):
   * for **targeted stations** you never docked at;
-  * for the **estimated system value**, asked once per system after a jump.
+  * for the **estimated system value**, asked once per system after a jump;
+  * for **planets you did not scan**, asked once per system when you are near one.
 
-  Only the system name is sent. Switch both off to use game data only.
+  Only the system name is sent. Switching one off removes its data from the bar at once; switch all three off to use game data only.
 * Position (offset from the top or centre), font size, opacity, and the margin between the rows.
 * Colours of the main, station, planet and mission rows. Change them if you recoloured your HUD.
 * `panels` layout: the older vertical text panels, as an alternative to the bar.

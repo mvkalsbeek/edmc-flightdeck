@@ -26,8 +26,8 @@ This repository is an EDMarketConnector (EDMC) plugin for Elite Dangerous. It dr
 ## Decisions (and why)
 
 Settled choices. Do not undo them without being asked; when one changes, change its entry too.
-* **EDSM is on by default** (station lookup and system value estimate), each behind its own setting. The owner tried off-by-default first (`aca17ed`) and chose on (`fd0c99f`): the data is useful and always marked, so it cannot be mistaken for game data.
-* **How EDSM data is marked:** the station row says `EDSM`; the EDSM value estimate is the only `FSS`/`MAP` text. The word EDSM was dropped from the value tile to keep it narrow; FlightDeck's own estimate uses `→`.
+* **EDSM is on by default** (station lookup, system value estimate and planets you did not scan), each behind its own setting. The owner tried off-by-default first (`aca17ed`) and chose on (`fd0c99f`): the data is useful and always marked, so it cannot be mistaken for game data.
+* **How EDSM data is marked:** the station row says `EDSM`, and so does the first shown tile of a planet row with EDSM data; the EDSM value estimate is the only `FSS`/`MAP` text. The word EDSM was dropped from the value tile to keep it narrow; FlightDeck's own estimate uses `→`.
 * **Warnings row:** neutral dark grey (`WARN_ACCENT`/`WARN_BG`), always the bottom row (`ROW_RANK`), only shown while there is a warning. Each warning's backlight keeps pulsing in its own colour: red = bad (`WARN_TEXT`), amber = heads-up (`CARGO_AMBER`: last scoopable star, `HONK!`), blue = good news (`FOOTFALL_BLUE`: first footfall).
 * **First footfall is a warning**, in blue, not a planet-row tile: it is a now-or-never chance.
 * **Scoop, fuel and `HONK!` warnings only while you fly the ship** (not landed, docked, in the SRV or on foot): there they cannot be acted on.
@@ -103,7 +103,8 @@ docs/screenshots/          README images (generated, synthetic data only)
   2. a `tile("<key>", ...)` call (or, for a warning, a kind in `exo_core.WARNINGS` and its look in `WARNING_LOOK`),
   3. a default in `TILE_DEFAULTS` if it should start disabled,
   4. a row in the README tile table of its row.
-* **EDSM plumbing:** `Plugin.maybe_lookup` starts the lookups (stations, estimated system value); `tick()` hands the answer to `ExoState.set_online_stations` / `set_edsm_value`. Keep each switchable in Settings.
+* **EDSM plumbing:** `Plugin.maybe_lookup` starts the lookups (stations, estimated system value, bodies); `tick()` hands the answer to `ExoState.set_online_stations` / `set_edsm_value` / `set_online_bodies`. Keep each switchable in Settings; `prefs_changed` drops a lookup's data when it is switched off.
+* **EDSM bodies** (`edsm_bodies`, `ExoState.online_bodies`) are separate `Body` objects that stay `scanned=False`. `hud_data` uses them only for the physical data of a planet you did not scan (`planet["source"] == "edsm"`). Never merge them into `ExoState.bodies`: values, discovery, footfall and bio must stay game data.
 
 ## Testing
 

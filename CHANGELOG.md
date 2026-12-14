@@ -4,6 +4,8 @@
 
 * Fix: no more first footfall warning (or ×5 exobio estimate) in populated or colonised systems. The game marks planets there as never visited even when they have settlements, and the journal only says which planet has a settlement once you approach one.
 * Unsold total: the carto/bio split next to it leaves out a part that is zero (no more `0 BIO`), as it already did for vouchers.
+* Planet row for planets you did not scan, with data from EDSM (gravity, temperature, atmosphere, day and orbit, materials). It is marked `EDSM` and has its own setting, on by default. Useful in the bubble, where you rarely scan planets yourself. First discovery, first footfall and bio stay game data only.
+* Switching an EDSM setting off now removes its data from the bar at once, without a restart.
 
 ## 1.0.0 (2026-12-13)
 

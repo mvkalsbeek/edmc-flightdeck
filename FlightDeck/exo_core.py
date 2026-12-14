@@ -272,6 +272,47 @@ def edsm_stations(data) -> dict:
     return out
 
 
+def _num(x: dict, key: str, scale: float = 1.0):
+    v = x.get(key)
+    return v * scale if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def edsm_bodies(data) -> dict:
+    """Turn an EDSM api-system-v1/bodies answer into {BodyID: Body} for its planets.
+
+    Units become the journal's (m/s², m, s, Pa). These bodies stay unscanned (scanned=False), so they
+    never count towards cartographic values or the system: they only fill the planet row, marked EDSM."""
+    out: dict[int, Body] = {}
+    if not isinstance(data, dict):
+        return out
+    for x in data.get("bodies") or []:
+        if not isinstance(x, dict) or x.get("type") != "Planet" or not isinstance(x.get("bodyId"), int):
+            continue
+        b = Body(x["bodyId"], str(x.get("name") or ""))
+        b.cls = str(x.get("subType") or "")
+        b.mass = _num(x, "earthMasses") or 0.0
+        b.radius = _num(x, "radius", 1000.0) or 0.0                  # km
+        b.gravity = _num(x, "gravity", 9.80665) or 0.0               # G
+        b.temp = _num(x, "surfaceTemperature") or 0.0
+        b.pressure = _num(x, "surfacePressure", 101325.0)            # atmospheres
+        atmo = str(x.get("atmosphereType") or "").lower()
+        b.atmo = "" if atmo in ("", "no atmosphere") else atmo
+        volc = str(x.get("volcanismType") or "")
+        b.volcanism = "" if volc.lower() in ("", "no volcanism") else volc
+        b.landable = bool(x.get("isLandable"))
+        b.terraformable = x.get("terraformingState") == "Candidate for terraforming"
+        b.dist_ls = _num(x, "distanceToArrival") or 0.0
+        b.orbital_period = _num(x, "orbitalPeriod", 86400.0)         # days
+        b.rotation_period = _num(x, "rotationalPeriod", 86400.0)
+        b.tidal_lock = bool(x.get("rotationalPeriodTidallyLocked"))
+        mats = x.get("materials")
+        b.materials = {str(k): float(v) for k, v in mats.items()
+                       if isinstance(v, (int, float))} if isinstance(mats, dict) else {}
+        b.parents = [(k, v) for p in x.get("parents") or [] if isinstance(p, dict) for k, v in p.items()]
+        out[b.id] = b
+    return out
+
+
 def load_navroute(path: str):
     import json
     try:
@@ -482,6 +523,7 @@ class ExoState:
         self.station_cache: dict[str, dict] = {}     # "addr|name" -> station dict from your own visits
         self.online_stations: dict[int, dict] = {}   # system address -> {name lower: station dict}
         self.edsm_values: dict[int, dict | None] = {}   # system address -> EDSM estimate {"fss", "map"}
+        self.online_bodies: dict[int, dict] = {}    # system address -> {BodyID: Body} from EDSM (never scanned)
         self.signal_stations: dict[str, str] = {}    # name lower -> StationType, from FSS signals here
         self.last_pad: tuple | None = None   # (MarketID, pad number) from DockingGranted
         self.hull: float | None = None       # 0..1
@@ -786,6 +828,27 @@ class ExoState:
         if self.address is None or not self.system or self.address in self.edsm_values:
             return None
         return (self.address, self.system)
+
+    def set_online_bodies(self, address, data):
+        """Store an EDSM bodies answer for a system (see edsm_bodies)."""
+        self.online_bodies[address] = edsm_bodies(data)
+
+    def wants_bodies(self) -> tuple | None:
+        """(address, system name) when you are near a body you did not scan and EDSM was not asked yet."""
+        if self.address is None or not self.system or self.address in self.online_bodies:
+            return None
+        b = self.current_body()
+        if b is None or b.scanned:
+            return None
+        return (self.address, self.system)
+
+    def online_body(self, b) -> "Body | None":
+        """EDSM's data for body b of this system (by BodyID, else by name), or None."""
+        found = self.online_bodies.get(self.address) or {}
+        if b.id in found:
+            return found[b.id]
+        name = (b.name or "").lower()
+        return next((x for x in found.values() if name and x.name.lower() == name), None)
 
     def set_online_stations(self, address, data):
         """Store an EDSM stations answer for a system (see edsm_stations)."""
@@ -1158,6 +1221,9 @@ class ExoState:
                 if kind == "Null":
                     return self.bary_periods.get(bid)
                 pb = self.bodies.get(bid)
+                if not b.scanned and (pb is None or not pb.orbital_period):
+                    # a body known from EDSM only (its row is marked EDSM): its parent may be too
+                    pb = (self.online_bodies.get(self.address) or {}).get(bid) or pb
                 return pb.orbital_period if pb else None
         return None
 
@@ -1648,7 +1714,11 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             ri["tank"] = st.tank
             d["route"] = ri
     b = st.current_body()
-    if show_planet and b is not None and not b.is_star and (b.scanned or b.bio_count or b.species):
+    # a body you did not scan yourself: its physical data may come from EDSM (the row is then marked EDSM);
+    # footfall, discovery and bio stay game data only
+    eb = st.online_body(b) if b is not None and not b.scanned else None
+    if show_planet and b is not None and not b.is_star and (b.scanned or b.bio_count or b.species or eb):
+        ph = eb or b
         mult = FIRST_FOOTFALL_MULT if (b.scanned and not b.was_footfalled) else 1
         species = []
         known = set()
@@ -1663,7 +1733,7 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
         sp = st.last_sampling
         if sp and sp in b.species and st.lat is not None:
             r = b.species[sp]
-            radius = st.status_radius or b.radius
+            radius = st.status_radius or ph.radius
             need = genus_range(r["genus"], sp)
             if 0 < r["stage"] < 3 and r["samples"] and radius and need:
                 dist = min(haversine_m(st.lat, st.lon, la, lo, radius) for la, lo in r["samples"])
@@ -1672,9 +1742,9 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                           "bearing": bearing_deg(st.lat, st.lon, near[0], near[1]), "heading": st.heading}
         own_ff = (st.address, b.id) in st.own_footfall
         d["planet"] = {
-            "name": b.short_name(st.system), "landed": st.landed,
-            "gravity": (b.gravity / 9.80665) if b.gravity else None, "temp": b.temp or None,
-            "atmo": bool(b.atmo), "landable": b.landable,
+            "name": b.short_name(st.system), "landed": st.landed, "source": "edsm" if eb else "game",
+            "gravity": (ph.gravity / 9.80665) if ph.gravity else None, "temp": ph.temp or None,
+            "atmo": bool(ph.atmo), "landable": ph.landable,
             "first_disc": b.scanned and not b.was_discovered,
             "first_footfall": b.scanned and b.landable and not b.was_footfalled and not own_ff,
             # True: nobody landed yet, False: footfall taken (also by you), None: unknown / not landable
@@ -1685,12 +1755,12 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "exo_done": sum(s["value"] for s in species if s["stage"] >= 3),
             "exo_pending": sum(s["value"] for s in species if 0 < s["stage"] < 3),
             "pred": predict_value(b),
-            "atmo_type": b.atmo_type, "atmo_text": b.atmo, "pressure": b.pressure,
-            "orbit_s": b.orbital_period, "rot_s": b.rotation_period, "tidal": b.tidal_lock,
-            "solar_day": st.solar_day(b), "calibrated": st.body_key(b) in st.calibrations,
-            "local_time": st.local_time(b, st.calibrations.get(st.body_key(b)), _now_unix(), st.lon),
-            "dist_ls": b.dist_ls, "volcanism": b.volcanism,
-            "rare": sorted(((n, p) for n, p in b.materials.items() if n.lower() in RARE_MATS),
+            "atmo_type": ph.atmo_type, "atmo_text": ph.atmo, "pressure": ph.pressure,
+            "orbit_s": ph.orbital_period, "rot_s": ph.rotation_period, "tidal": ph.tidal_lock,
+            "solar_day": st.solar_day(ph), "calibrated": st.body_key(b) in st.calibrations,
+            "local_time": st.local_time(ph, st.calibrations.get(st.body_key(b)), _now_unix(), st.lon),
+            "dist_ls": ph.dist_ls, "volcanism": ph.volcanism,
+            "rare": sorted(((n, p) for n, p in ph.materials.items() if n.lower() in RARE_MATS),
                            key=lambda kv: (-RARE_MATS[kv[0].lower()], -kv[1]))[:2],
         }
     d["warnings"] = warnings(st, d)

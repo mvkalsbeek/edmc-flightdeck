@@ -249,6 +249,39 @@ def test_ship_info_and_edsm_value():
     assert c.edsm_value([]) is None and c.edsm_value({"estimatedValue": 0}) is None
 
 
+def test_edsm_bodies_for_a_planet_you_did_not_scan():
+    found = c.edsm_bodies(fx.edsm_bodies())
+    assert sorted(found) == [6, 7]   # planets only; no BodyID or no dict: skipped
+    b6 = found[6]
+    assert abs(b6.gravity / 9.80665 - 0.31) < 1e-9 and b6.radius == 1_800_000 and not b6.scanned
+    assert abs(b6.pressure - 0.02 * 101325) < 1e-6 and b6.rotation_period == 2.5 * 86400 and b6.tidal_lock
+    assert b6.atmo == "thin carbon dioxide" and b6.volcanism == "" and found[7].atmo == ""
+    assert c.edsm_bodies([]) == {} and c.edsm_bodies({"bodies": None}) == {}
+
+    st = build(fx.scenario_exploration())
+    addr, name = fx.SYS_A["addr"], fx.SYS_A["name"]
+    st.journal({"timestamp": fx.ts(60), "event": "ApproachBody", "StarSystem": name, "SystemAddress": addr,
+                "Body": name + " 6", "BodyID": 6})
+    assert st.wants_bodies() == (addr, name)
+    assert c.hud_data(st)["planet"] is None   # not scanned and nothing from EDSM yet: no planet row
+    before = c.hud_data(st)["system"]["value"], dict(st.unsold_carto)
+    st.set_online_bodies(addr, fx.edsm_bodies())
+    assert st.wants_bodies() is None          # asked once per system
+    d = c.hud_data(st)
+    pl = d["planet"]
+    assert pl["source"] == "edsm" and pl["name"] == "6" and round(pl["gravity"], 2) == 0.31 and pl["temp"] == 172
+    assert pl["footfall"] is None and not pl["first_disc"] and not pl["first_footfall"]   # game data only
+    assert [n for n, _ in pl["rare"]] == ["Polonium", "Tin"]
+    # tidally locked moon: its year is its parent planet's orbit, which EDSM also knows
+    assert abs(pl["solar_day"] / 86400 - 1 / (1 / 2.5 - 1 / 400)) < 1e-6
+    # EDSM bodies never count as your own scans
+    assert (d["system"]["value"], st.unsold_carto) == before
+    # once you scan it yourself, the game's data wins
+    st.journal(fx.planet_scan(fx.SYS_A, 61, 6, "6", gravity_g=0.5))
+    pl = c.hud_data(st)["planet"]
+    assert pl["source"] == "game" and round(pl["gravity"], 2) == 0.5
+
+
 def test_vouchers():
     st = build()
     for ev in ({"event": "Bounty", "TotalReward": 100000}, {"event": "FactionKillBond", "Reward": 20000},
