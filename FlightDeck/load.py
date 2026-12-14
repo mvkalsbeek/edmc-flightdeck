@@ -1200,10 +1200,9 @@ class Plugin:
         us = hd.get("unsold") or {}
         tot = (us.get("carto") or 0) + (us.get("bio") or 0) + (us.get("vouchers") or 0)
         if tot > 0 and self.settings.get("show_unsold", True):
-            # total, with the split stacked next to it: carto, bio and (when you have them) vouchers
-            parts = [(exo_core.fmt_cr(us.get("carto") or 0), "CARTO"), (exo_core.fmt_cr(us.get("bio") or 0), "BIO")]
-            if us.get("vouchers"):   # bounties, combat bonds, codex and data link vouchers
-                parts.append((exo_core.fmt_cr(us["vouchers"]), "VOUCH"))
+            # total, with the split stacked next to it: carto, bio and vouchers, each only when non-zero
+            names = {"carto": "CARTO", "bio": "BIO", "vouchers": "VOUCH"}
+            parts = [(exo_core.fmt_cr(v), names[k]) for k, v in us.get("split") or []]
             big_u = exo_core.fmt_cr(tot)
             lh = f_small.metrics("linespace") - 2
             vw = max(f_small.measure(v) for v, _ in parts)

@@ -1582,6 +1582,8 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                "hold": st.hold(), "ship": st.ship_info(),
                "unsold": {"carto": sum(st.unsold_carto.values()), "bio": sum(v for _, v in st.unsold_bio),
                           "bio_n": len(st.unsold_bio), "vouchers": sum(st.vouchers.values())}}
+    # the split shown next to the total: only the parts you actually have
+    d["unsold"]["split"] = [(k, d["unsold"][k]) for k in ("carto", "bio", "vouchers") if d["unsold"][k] > 0]
     if not st.system:
         d["warnings"] = warnings(st, d)
         return d

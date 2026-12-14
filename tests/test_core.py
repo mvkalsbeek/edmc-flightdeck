@@ -258,7 +258,11 @@ def test_vouchers():
         st.journal(dict(ev, timestamp=fx.ts(60)))
     assert st.vouchers == {"bounty": 0, "bond": 20000, "codex": 50000}
     assert c.hud_data(st)["unsold"]["vouchers"] == 70000
+    # the split next to the total leaves out parts that are zero
+    st.unsold_carto, st.unsold_bio = {(1, 2): 12000}, []
+    assert c.hud_data(st)["unsold"]["split"] == [("carto", 12000), ("vouchers", 70000)]
     st.journal({"timestamp": fx.ts(61), "event": "Died"})
+    assert c.hud_data(st)["unsold"]["split"] == []
     assert c.hud_data(st)["unsold"]["vouchers"] == 0
     # redeemed at Interstellar Factors: Amount is after the broker's 25 % cut, the voucher is gone in full
     st.journal({"timestamp": fx.ts(62), "event": "Bounty", "TotalReward": 1000})
