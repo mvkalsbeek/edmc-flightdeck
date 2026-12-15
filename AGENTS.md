@@ -36,6 +36,7 @@ Settled choices. Do not undo them without being asked; when one changes, change 
 * **Hull tile only when damaged, cargo hold only with cargo on board, bio total only with more than one open bio body**: tiles that would say "nothing to see" stay away.
 * **The mission counter is part of the mission row**, not the main bar: everything about missions in one row (owner's decision).
 * **Unsold total includes unredeemed vouchers** and shows the carto/bio/voucher split stacked next to it (only the parts that are not zero): it is what you lose when the ship is destroyed.
+* **Vouchers without an amount in the journal are left out**, not shown as `+?` or estimated (owner's decision). Settlement data packages from Abandoned Data Logs are one: see Domain notes.
 
 ## Layout
 
@@ -155,6 +156,7 @@ Do all of these before you call a change finished:
   * `Flags2` bit 0: on foot
   * `GuiFocus`: hide the bar on the galaxy and system map
 * Fuel per jump (`fuel_model`) is `c · d^p`, fitted on your own unboosted `FSDJump`s made with the current ship and FSD: a `Loadout` with another `ShipID`, FSD module or `MaxJumpRange` (beyond `JUMP_RANGE_TOL`) starts the jump history over. A route leg from a neutron star or white dwarf that is longer than `MaxJumpRange` counts as a supercharged jump of `d / fsd_boost(...)`.
+* Vouchers (`_voucher_event`): the amount comes from `Bounty`, `FactionKillBond`/`CapShipBond`, `CodexEntry` (`VoucherAmount`) and `DatalinkVoucher`. A settlement data package (scanning Abandoned Data Logs: `DataScanned` with `$Datascan_AbandonedDataLog;`) logs no amount, so it is not counted. **Open check:** its amount should show up in `RedeemVoucher` when it is redeemed, probably with `Type` `settlement`; confirm that against a real redemption. `_VOUCHER_TYPES` maps `settlement`, `scannable` and `trade` all to `data`, so redeeming a settlement package (never added) may also clear an unredeemed `DatalinkVoucher`. Give `settlement` its own kind once a real redemption confirms that.
 * Exobiology: species values are in `SPECIES_VALUE`, minimum colony distances in `GENUS_RANGE_M`. The ×5 first-footfall bonus applies when the body's `WasFootfalled` was false, and stays when you make that first footfall yourself (`own_footfall`). `WasFootfalled: false` is not trusted on bodies with a settlement (`ApproachSettlement`, `footfall_taken`) nor anywhere in a populated or colonised system (`Population` > 0, `ExoState.populated`).
 * Species prediction rules (`SPECIES_RULES`) are approximate. If you tighten them, keep `test_predict_species_keeps_known_valid_species` green and add the case you know to it.
 * Solar day: `1/(1/P − 1/T)`, where `P` is the sidereal rotation and `T` is the orbital period, around the star, of the branch the body sits in. That can be a barycentre's period from `ScanBaryCentre`. Local time requires a user calibration, because the journal has no rotation phase.

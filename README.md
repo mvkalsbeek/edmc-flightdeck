@@ -155,6 +155,7 @@ You only need to do this once per planet, because orbits and rotation are determ
 * Cartographic values use the community formula and come out a bit lower than what Universal Cartographics actually pays, because system-completion bonuses are not included. Treat them as a lower bound.
 * Exobiology base values match Vista Genomics payouts.
 * Only journals in your journal folder are known to the plugin. Systems scanned before your oldest journal are not remembered.
+* Settlement data packages (the voucher you get for scanning Abandoned Data Logs) are not in the unsold total: the game does not write their value to the journal until you redeem them.
 
 ## Development
 See [AGENTS.md](AGENTS.md) for the architecture, conventions and how to test.
