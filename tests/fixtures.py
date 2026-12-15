@@ -19,6 +19,19 @@ def fsdjump(sys, minute, dist=34.5, fuel_used=4.3, fuel_level=80.0):
             "StarPos": [0, 0, 0], "JumpDist": dist, "FuelUsed": fuel_used, "FuelLevel": fuel_level}
 
 
+def loadout(minute, ship_id=7, fsd="int_hyperdrive_size5_class5", max_jump=55.0):
+    return {"timestamp": ts(minute), "event": "Loadout", "Ship": "explorer", "ShipID": ship_id,
+            "FuelCapacity": {"Main": 32.0, "Reserve": 0.5}, "MaxJumpRange": max_jump,
+            "Modules": [{"Slot": "FrameShiftDrive", "Item": fsd}]}
+
+
+def route_from(stars):
+    """NavRoute entries from [(class, x)], starting in SYS_A; positions on a line, x in ly."""
+    return [{"StarSystem": SYS_A["name"] if i == 0 else f"Demo Sector RT-{i} a{i}",
+             "SystemAddress": SYS_A["addr"] if i == 0 else 9100 + i,
+             "StarPos": [float(x), 0.0, 0.0], "StarClass": cls} for i, (cls, x) in enumerate(stars)]
+
+
 def star_scan(sys, minute, star_type="K", subclass=3, discovered=True):
     return {"timestamp": ts(minute, 5), "event": "Scan", "ScanType": "AutoScan", "BodyName": sys["name"] + " A",
             "BodyID": 0, "StarSystem": sys["name"], "SystemAddress": sys["addr"], "DistanceFromArrivalLS": 0.0,

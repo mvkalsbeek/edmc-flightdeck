@@ -31,7 +31,7 @@ The system you are in, your route, and everything about your own ship.
 | **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
-| **Fuel** | Fuel gauge of your ship and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps, plus a 10 % margin. In the SRV and on foot it keeps showing your ship's tank. |
+| **Fuel** | Fuel gauge of your ship and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps with this ship and FSD, plus a 10 % margin. A route leg longer than your jump range from a neutron star or white dwarf counts as a supercharged jump. In the SRV and on foot it keeps showing your ship's tank. |
 | **Scoop timer** | While scooping: a countdown until the tank is full, and the scoop rate. |
 | **Cargo hold** | Gauge of how full your ship's cargo hold is (`23T /32`): amber from 75 %, red from 90 %. Only shown with cargo on board. |
 | **Hull** | Only shown when the hull is damaged. Hull integrity: amber below 80 %, red below 50 %. |

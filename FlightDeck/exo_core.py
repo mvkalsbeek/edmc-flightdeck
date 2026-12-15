@@ -146,6 +146,15 @@ def is_scoopable(star_class: str) -> bool:
     return bool(re.match(r"^[OBAFGKM](\d|_|$)", star_class or ""))
 
 
+def fsd_boost(star_class: str) -> float:
+    """Jump range factor of an FSD supercharge from this star: 4 (neutron), 1.5 (white dwarf), else 1."""
+    sc = str(star_class or "")
+    return 4.0 if sc == "N" else (1.5 if sc.startswith("D") else 1.0)
+
+
+JUMP_RANGE_TOL = 0.01   # MaxJumpRange change (fraction) that starts a new jump history for the fuel model
+
+
 def load_json(path: str):
     """Read a companion JSON file (Market.json etc.), or None."""
     import json
@@ -492,7 +501,9 @@ class ExoState:
         self.fuel_main = None
         self.tank = None
         self.fsd_size = 5
-        self.jumps: list[tuple[float, float]] = []  # (distance ly, fuel t)
+        self.jumps: list[tuple[float, float]] = []  # (distance ly, fuel t), with the current ship and FSD only
+        self.jump_ship = None                       # (ShipID, FSD module) the jumps were made with
+        self.max_jump = None                        # Loadout MaxJumpRange (ly)
         self.scooping = False
         self.heading = None
         # unsold data on board
@@ -598,11 +609,20 @@ class ExoState:
             cap = (e.get("FuelCapacity") or {}).get("Main")
             if cap:
                 self.tank = cap
+            fsd = ""
             for m in e.get("Modules", []):
                 if m.get("Slot") == "FrameShiftDrive":
-                    mm = re.search(r"size(\d)", m.get("Item", ""))
+                    fsd = m.get("Item", "")
+                    mm = re.search(r"size(\d)", fsd)
                     if mm:
                         self.fsd_size = int(mm.group(1))
+            # another ship, FSD or mass (MaxJumpRange) burns fuel differently: older jumps no longer apply
+            ship, rng = (e.get("ShipID"), fsd), e.get("MaxJumpRange")
+            if ship != self.jump_ship or (rng and self.max_jump
+                                          and abs(rng - self.max_jump) > JUMP_RANGE_TOL * self.max_jump):
+                self.jumps = []
+            self.jump_ship = ship
+            self.max_jump = rng or None
         elif ev == "RefuelAll" or ev == "RefuelPartial":
             if self.tank and ev == "RefuelAll":
                 self.fuel_main = self.tank
@@ -1306,15 +1326,20 @@ class ExoState:
         if idx is None:
             return {"off_route": True, "dest": self.route[-1].get("StarSystem", "?")}
         ahead = self.route[idx:]
-        legs = []
+        legs, fuel_legs = [], []
         for a, b in zip(ahead, ahead[1:]):
             pa, pb = a.get("StarPos", [0, 0, 0]), b.get("StarPos", [0, 0, 0])
-            legs.append(math.dist(pa, pb))
+            d = math.dist(pa, pb)
+            legs.append(d)
+            # a leg longer than the ship can jump, from a neutron star or white dwarf, is a supercharged jump:
+            # it burns the fuel of a jump of d / boost
+            boost = fsd_boost(a.get("StarClass", ""))
+            fuel_legs.append(d / boost if self.max_jump and d > self.max_jump else d)
         info = {"off_route": False, "dest": self.route[-1].get("StarSystem", "?"),
                 "jumps": len(legs), "ly": sum(legs), "here_scoopable": is_scoopable(ahead[0].get("StarClass", ""))}
         model = self.fuel_model()
         safety = 1.10
-        need = [model[0] * d ** model[1] * safety for d in legs] if model else None
+        need = [model[0] * d ** model[1] * safety for d in fuel_legs] if model else None
         info["need_total"] = sum(need) if need else None
         # next scoopable star (after this one)
         nxt = None

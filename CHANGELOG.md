@@ -6,6 +6,7 @@
 * Unsold total: the carto/bio split next to it leaves out a part that is zero (no more `0 BIO`), as it already did for vouchers.
 * Planet row for planets you did not scan, with data from EDSM (gravity, temperature, atmosphere, day and orbit, materials). It is marked `EDSM` and has its own setting, on by default. Useful in the bubble, where you rarely scan planets yourself. First discovery, first footfall and bio stay game data only.
 * Switching an EDSM setting off now removes its data from the bar at once, without a restart.
+* Fix: false `NO SCOOP IN RANGE` and too high fuel estimates after a new FSD, engineering or another ship. The fuel model now only uses jumps made with the current ship and FSD (it starts over when the ship, FSD or maximum jump range changes), and a route leg longer than your jump range from a neutron star or white dwarf counts as a supercharged jump (distance ÷ 4 or ÷ 1.5).
 
 ## 1.0.0 (2026-12-13)
 

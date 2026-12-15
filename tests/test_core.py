@@ -403,6 +403,42 @@ def test_fuel_model_fits_own_jumps():
     assert st.fuel_model()[1] == 2.45
 
 
+def test_fuel_model_starts_over_with_another_ship_or_fsd():
+    st = c.ExoState()
+    st.journal(fx.loadout(0))
+    for i in range(3):
+        st.journal(fx.fsdjump(fx.SYS_B, 1 + i))
+    assert len(st.jumps) == 3
+    st.journal(fx.loadout(5, max_jump=55.3))             # same ship, range within JUMP_RANGE_TOL: keep
+    assert len(st.jumps) == 3 and st.max_jump == 55.3
+    st.journal(fx.loadout(6, max_jump=70.0))             # engineered FSD or lighter ship
+    assert st.jumps == [] and st.max_jump == 70.0
+    st.journal(fx.fsdjump(fx.SYS_B, 7))
+    st.journal(fx.loadout(8, ship_id=8, max_jump=70.0))  # another ship
+    assert st.jumps == []
+    st.journal(fx.fsdjump(fx.SYS_B, 9))
+    st.journal(fx.loadout(10, ship_id=8, fsd="int_hyperdrive_size6_class5", max_jump=70.0))
+    assert st.jumps == []
+
+
+def test_route_fuel_counts_boosted_legs_shorter():
+    st = build(status=False)
+    st.status({"Flags": 0, "Flags2": 0, "Fuel": {"FuelMain": 45.0}})   # enough for 41 t, not for 309 t
+    st.jumps = [(d, 0.002 * d ** 2.2) for d in (20.0, 30.0, 40.0, 50.0, 60.0)]
+    st.max_jump = 60.0
+    # white dwarf 90 ly (boosted: 60), neutron 200 ly (boosted: 50), white dwarf 40 ly (in range: no boost)
+    st.route = fx.route_from([("DA", 0), ("N", 90), ("DC", 290), ("L", 330), ("M", 360)])
+
+    def need(d):
+        return 0.002 * d ** 2.2 * 1.10
+    ri = st.route_info()
+    assert abs(ri["need_to_next_scoop"] - (need(60) + need(50) + need(40) + need(30))) < 1e-6
+    assert "no_scoop_in_range" not in _kinds(st)
+    st.max_jump = None                                   # range unknown: every leg counts in full
+    assert abs(st.route_info()["need_total"] - sum(need(d) for d in (90, 200, 40, 30))) < 1e-6
+    assert "no_scoop_in_range" in _kinds(st)
+
+
 def test_uc_does_not_buy_data_within_20_ly():
     st = build(status=False)
     here = st.address
