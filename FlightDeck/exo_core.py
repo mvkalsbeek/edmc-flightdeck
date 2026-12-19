@@ -397,6 +397,11 @@ def fmt_range(lo: float, hi: float) -> str:
     return f"{fmt_cr(lo)}–{fmt_cr(hi)}"
 
 
+def fmt_estimate(v: float, lo: float, hi: float) -> str:
+    """A predicted value: '≈' in front while it is a guess, plain once the range is a single value."""
+    return fmt_cr(v) if lo >= hi else "≈" + fmt_cr(v)
+
+
 def fmt_cr(v: float) -> str:
     v = float(v)
     if v >= 1e9:
@@ -1948,9 +1953,10 @@ COMMON_GENUS = "Bacterium"   # by far the most common genus: on nearly every bio
 
 def predict_value(b: "Body"):
     """(low, high, {genus: [species]}, likely) for the bio on a body, or None.
-    low/high are the extremes; likely takes the median species of each genus and, before a DSS
-    tells which genera are there, Bacterium (if it can grow here) plus the average other genus
-    that can occur here for the remaining signals (not the most valuable ones)."""
+    low/high are the extremes (a species you scanned is the only one of its genus); likely takes
+    the median species of each genus and, before a DSS tells which genera are there, Bacterium
+    (if it can grow here) plus the average other genus that can occur here for the remaining
+    signals (not the most valuable ones)."""
     n = b.bio_count
     if not n:
         return None
@@ -1963,6 +1969,8 @@ def predict_value(b: "Body"):
         sel = {g: by_genus.get(g) or [s for s in SPECIES_RULES if _genus_of(s) == g] for g in known}
     else:
         sel = by_genus
+    for sp, rec in b.species.items():   # a species you scanned settles its genus
+        sel[rec.get("genus") or _genus_of(sp)] = [sp]
     if not sel:
         return None
     mult = FIRST_FOOTFALL_MULT if (b.scanned and not b.was_footfalled) else 1

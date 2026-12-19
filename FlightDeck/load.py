@@ -1290,7 +1290,7 @@ class Plugin:
                      bc=BIO)
             bt = sy.get("bio_total")
             if bt and bt["n"] > 1:   # with one open body the list below already says it all
-                tile("est_best", i_leaf_q(BIO), "≈" + exo_core.fmt_cr(bt["likely"]),
+                tile("est_best", i_leaf_q(BIO), exo_core.fmt_estimate(bt["likely"], bt["lo"], bt["hi"]),
                      "TOTAL " + exo_core.fmt_range(bt["lo"], bt["hi"]),
                      bc=BIO if bt["likely"] >= 10_000_000 else pal["title"])
             bl = sy.get("bio_list") or []
@@ -1299,7 +1299,7 @@ class Plugin:
                 MAXC = 3
                 chips, rest = bl[:MAXC], len(bl) - MAXC
                 chip_w = max(f_code.measure(c["name"].upper()[:5] + " ✔") + 4 + 5 * min(c["n"], 6) for c in chips)
-                chip_w = max(chip_w, f_small.measure("88.8M")) + 10
+                chip_w = max(chip_w, f_small.measure("≈88.8M")) + 10
                 cw_b = len(chips) * chip_w + (f_code.measure(f"+{rest}") + 6 if rest > 0 else 0)
                 P_ = pal
 
@@ -1313,7 +1313,7 @@ class Plugin:
                         lx = xx + f_code.measure(label) + 4
                         for k in range(0 if done else min(c["n"], 6)):   # one dot per bio signal
                             cv.create_oval(lx + k * 5, cy - 7, lx + 3 + k * 5, cy - 4, fill=col, outline="")
-                        val = exo_core.fmt_cr(c["likely"]) if c["likely"] else "?"
+                        val = exo_core.fmt_estimate(c["likely"], c["lo"], c["hi"]) if c["likely"] else "?"
                         cv.create_text(xx, cy + 1, text=val, anchor="nw", font=f_small, fill=col)
                     if rest > 0:
                         cv.create_text(x + len(chips) * chip_w, cy, text=f"+{rest}", anchor="w", font=f_code,
@@ -1544,11 +1544,12 @@ class Plugin:
                 pv = pl.get("pred")
                 if not val and not pl["exo_pending"] and pv and pv[1] > 0:
                     # the likely value, with the full range (lowest to highest possible) below it
-                    tile("p_exobio", i_leaf_q(BIO), "≈" + exo_core.fmt_cr(pv[3]), exo_core.fmt_range(pv[0], pv[1]),
+                    tile("p_exobio", i_leaf_q(BIO), exo_core.fmt_estimate(pv[3], pv[0], pv[1]),
+                         exo_core.fmt_range(pv[0], pv[1]),
                          bc=BIO if pv[3] >= 10_000_000 else pal["title"])
                 else:
                     if pv and pv[1] > 0 and pl["done"] < pl["bio"]:
-                        small += f" ≈{exo_core.fmt_cr(pv[3])}"
+                        small += " " + exo_core.fmt_estimate(pv[3], pv[0], pv[1])
                     frac = pl["done"] / pl["bio"] if pl["bio"] else 0
                     tile("p_exobio", i_vial(frac, BIO), exo_core.fmt_cr(val), small,
                          bc=BIO if val else pal["title"])

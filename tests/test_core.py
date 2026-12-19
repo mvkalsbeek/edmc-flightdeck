@@ -81,6 +81,19 @@ def test_likely_value_is_median_species_per_known_genus():
     assert likely == round(expect)
 
 
+def test_estimate_marked_only_while_it_is_a_guess():
+    assert c.fmt_estimate(41_100_000, 20_000_000, 60_000_000) == "≈41.1M"
+    assert c.fmt_estimate(41_100_000, 41_100_000, 41_100_000) == "41.1M"
+    # once every species on a body is known, the range is a single value: no '≈' any more
+    st = build()
+    b = st.bodies[1]
+    lo, hi, _, likely = c.predict_value(b)
+    assert lo < hi and c.fmt_estimate(likely, lo, hi).startswith("≈")
+    b.species["Tussock Caputus"] = {"genus": "Tussock", "stage": 1, "samples": [], "variant": ""}
+    lo, hi, _, likely = c.predict_value(b)
+    assert lo == hi == likely and not c.fmt_estimate(likely, lo, hi).startswith("≈")
+
+
 def test_likely_value_without_dss_is_not_the_optimistic_top():
     # bio signals from the FSS only: the genera are not known yet
     st = build([e for e in fx.scenario_exploration() + fx.extra_bio()
