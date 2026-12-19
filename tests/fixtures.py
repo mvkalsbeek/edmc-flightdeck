@@ -32,11 +32,20 @@ def route_from(stars):
              "StarPos": [float(x), 0.0, 0.0], "StarClass": cls} for i, (cls, x) in enumerate(stars)]
 
 
-def star_scan(sys, minute, star_type="K", subclass=3, discovered=True):
-    return {"timestamp": ts(minute, 5), "event": "Scan", "ScanType": "AutoScan", "BodyName": sys["name"] + " A",
-            "BodyID": 0, "StarSystem": sys["name"], "SystemAddress": sys["addr"], "DistanceFromArrivalLS": 0.0,
+def star_scan(sys, minute, star_type="K", subclass=3, discovered=True, body_id=0, suffix="A", dist=0.0):
+    return {"timestamp": ts(minute, 5 + body_id), "event": "Scan", "ScanType": "AutoScan",
+            "BodyName": f"{sys['name']} {suffix}", "BodyID": body_id, "StarSystem": sys["name"],
+            "SystemAddress": sys["addr"], "DistanceFromArrivalLS": dist,
             "StarType": star_type, "Subclass": subclass, "StellarMass": 0.8, "Radius": 5e8,
             "WasDiscovered": discovered, "WasMapped": False}
+
+
+def companion_stars():
+    """Three more stars in SYS_A: one you can scoop, a white dwarf and a brown dwarf (farthest first)."""
+    s = SYS_A
+    return [star_scan(s, 9, "T", 6, body_id=22, suffix="D", dist=91000.0),
+            star_scan(s, 9, "M", 2, body_id=20, suffix="B", dist=1200.0),
+            star_scan(s, 9, "DA", 5, body_id=21, suffix="C", dist=48000.0)]
 
 
 def planet_scan(sys, minute, body_id, suffix, cls="High metal content body", atmo_type="CarbonDioxide",

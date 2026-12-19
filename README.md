@@ -23,7 +23,7 @@ The system you are in, your route, and everything about your own ship.
 |---|---|
 | **CR · UNSOLD** | Estimated value of exploration and exobiology data you have not sold yet, plus unredeemed vouchers (codex, bounties, combat bonds, data links). This is what you would lose if your ship is destroyed. Next to it the split, stacked: carto, bio and vouchers, each only when it is not zero. Exobiology is exact. Cartographics is a conservative estimate. |
 | **System value** | Cartographic value of what you have scanned, plus what it is worth if you map the valuable bodies (`→9.5M`, ELW/WW/AW/terraformables). When EDSM knows more bodies than you scanned, its estimate for the whole system is shown instead: `FSS 3.1M · MAP 14.2M` (scanned only, and with every body mapped). The `FSS`/`MAP` labels only appear for the EDSM estimate; FlightDeck's own estimate uses `→`. Notable bodies follow after a `·` (`ELW`, `WW`, `AW`, `TF`). |
-| **Star** | Star class with its colour, and a blue ring if you can scoop it. |
+| **Star** | Star class with its colour, and a blue ring if you can scoop it. Below it one small dot per other star you scanned in the system, nearest first: blue if you can scoop it, grey if not. |
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows `?` for the total until you do a discovery scan (the `HONK!` warning reminds you). Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
 | **Bio** | Biological signals in the system and how many bodies they are on. |

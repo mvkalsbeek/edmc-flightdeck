@@ -34,6 +34,16 @@ def test_system_counts():
     assert d["value"] > 0 and d["value_full"] >= d["value"]
 
 
+def test_other_stars_nearest_first_with_scoopable():
+    assert c.hud_data(build())["system"]["other_stars"] == []   # only the arrival star scanned
+    ev = fx.scenario_exploration() + fx.companion_stars()
+    ev += [fx.fsdjump(fx.SYS_B, 30), fx.fsdjump(fx.SYS_A, 31)]   # still known after a revisit
+    d = c.hud_data(build(ev))["system"]
+    assert d["star"] == "K3" and d["scoopable"] is True
+    assert d["other_stars"] == [{"cls": "M", "scoopable": True}, {"cls": "DA", "scoopable": False},
+                                {"cls": "T", "scoopable": False}]
+
+
 def test_revisit_keeps_earlier_scans():
     ev = fx.scenario_exploration()
     ev.append(fx.fsdjump(fx.SYS_B, 30))

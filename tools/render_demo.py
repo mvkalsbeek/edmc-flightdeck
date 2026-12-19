@@ -37,7 +37,9 @@ def scenario(name):
     P = fresh_plugin()
     st = P.state
     events = fx.missions() + fx.scenario_exploration() if name in ("full", "docked") else fx.scenario_exploration()
-    for e in events + fx.extra_bio():
+    found = {"timestamp": fx.ts(9, 40), "event": "FSSAllBodiesFound", "SystemName": fx.SYS_A["name"],
+             "SystemAddress": fx.SYS_A["addr"], "Count": 9}   # with the extra bio bodies and stars
+    for e in events + fx.extra_bio() + fx.companion_stars() + [found]:
         st.journal(e)
     st.route = fx.navroute()
     if name == "full":

@@ -1710,6 +1710,10 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
             "value": value_now + exo, "value_full": value_full + exo, "special": special,
             "edsm_value": st.edsm_values.get(st.address),
             "bio_total": None,
+            # the other stars you scanned here (not the arrival star), nearest first
+            "other_stars": [{"cls": b.cls, "scoopable": is_scoopable(b.cls)}
+                            for b in sorted((b for b in bodies if b.is_star and b.dist_ls > 0),
+                                            key=lambda b: b.dist_ls)],
         }
         # what the bio still open in this system is worth together (bodies not finished yet)
         lo_t = hi_t = n_t = 0

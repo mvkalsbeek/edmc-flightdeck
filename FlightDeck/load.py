@@ -110,6 +110,7 @@ MISSION_BG = "#08182b"
 PLANET_BG = "#07170c"
 STATION_BG = "#150c24"
 WARN_ACCENT = "#8a9099"   # warnings row: neutral dashboard grey; the warnings themselves glow in their colour
+NO_SCOOP_GREY = WARN_ACCENT   # star tile: dot of another star in the system that you cannot scoop
 FOOTFALL_BLUE = "#5ec8ff"   # good news in the warnings row (first footfall): HUD blue, like "good" elsewhere
 WARN_BG = "#0b0c0e"
 WARN_TEXT = "#ff6a60"
@@ -722,32 +723,34 @@ class Plugin:
                 out += P(x, gx, gy)
             return out
 
-        def soft(key, body):
-            """Wrap an icon body: render it once (anti-aliased) per key, then place the cached image."""
+        def soft(key, body, w=None):
+            """Wrap an icon body: render it once (anti-aliased) per key, then place the cached image.
+            The box is ic x ic, or w x ic for a wider strip (such as the star tile's dots)."""
             bg0 = pal["bg"]
+            bw = int(w or ic)
 
             def f(x):
-                side = int(ic + 2 * M)
+                side_w, side_h = int(bw + 2 * M), int(ic + 2 * M)
                 ox, oy = int(round(x - M)), int(round(cy - ic / 2 - M))
-                lk = (key, ic)
+                lk = (key, ic, bw)
                 layer = layers.get(lk)
                 if layer is None:   # the icon's anti-aliased pixels, rendered once
                     REC["ops"], REC["texts"], REC["top"] = [], [], M
                     body(M)
-                    layer = layers[lk] = (softraster.render_layer(side, side, REC["ops"]), list(REC["texts"]))
+                    layer = layers[lk] = (softraster.render_layer(side_w, side_h, REC["ops"]), list(REC["texts"]))
                 gl = self._glow   # the glow under the tile being drawn, while it is lit up
                 if gl is not None:
                     img = self._icon_on_glow(lk, layer[0], ox, oy, gl)
                 else:
-                    k = (key, ic, bg0)
+                    k = (key, ic, bw, bg0)
                     img = cache.get(k)
                     if img is None:
-                        img = cache[k] = tk.PhotoImage(width=side, height=side)
+                        img = cache[k] = tk.PhotoImage(width=side_w, height=side_h)
                         img.put(softraster.photo_data(softraster.composite(layer[0], bg0)))
                 texts = layer[1]
                 item = cv.create_image(ox, oy, image=img, anchor="nw")
                 if gl is not None:
-                    gl["icon"] = (item, lk, ox, oy)
+                    gl["icons"].append((item, lk, ox, oy))
                 for tx, ty, t, font, col in texts:
                     cv.create_text(ox + tx, oy + ty, text=t, font=fonts[font], fill=col)
             return f
@@ -1236,8 +1239,43 @@ class Plugin:
                 small += (" · " if small else "") + " ".join(sorted(set(sy["special"])))
             tile("value", i_orrery(pal["accent"], self._star_color(sy["star"])), exo_core.fmt_cr(sy["value"]), small)
             sc = sy["scoopable"]
-            tile("star", i_star(sy["star"], sc), sy["star"] or "?", "" if sc else ("NO SCOOP" if sc is False else ""),
-                 sc=pal["good"] if sc else pal["dim"])
+            big_s, small_s = sy["star"] or "?", "" if sc else ("NO SCOOP" if sc is False else "")
+            others = sy.get("other_stars") or []
+            if others:
+                # the other stars you scanned here: one dot each under the class, blue if you can scoop it
+                MAXS = 6
+                shown, more_t = others[:MAXS], (f"+{len(others) - MAXS}" if len(others) > MAXS else "")
+                flags = tuple(bool(o["scoopable"]) for o in shown)
+                r_d, step_d = 1.4 * u, 3.8 * u   # dot radius (small dot of the icon language) and step
+                strip_w = int(math.ceil(len(shown) * step_d))
+                lead = f_small.measure(small_s) + 5 if small_s else 0
+                small_w = lead + strip_w + (f_code.measure(more_t) + 2 if more_t else 0)
+                cw_s = ic + 6 + max(f_big.measure(big_s), small_w)
+                lh_s = f_small.metrics("linespace")
+                P_ = pal
+
+                def body_dots(x, flags=flags, lh_s=lh_s, P_=P_):
+                    # centred on the small text line, kept inside the image margin
+                    my = min(REC["top"] + ic / 2 + 1 + lh_s / 2, REC["top"] + ic + M - r_d - 1)
+                    for i, ok in enumerate(flags):
+                        dot(x + r_d + i * step_d, my, r_d, P_["good"] if ok else NO_SCOOP_GREY)
+                dots_s = soft(("star_dots", flags, lh_s, P_["good"], NO_SCOOP_GREY), body_dots, w=strip_w)
+                icon_s = i_star(sy["star"], sc)
+
+                def draw_star(x, big_s=big_s, small_s=small_s, more_t=more_t, lead=lead, strip_w=strip_w,
+                              icon_s=icon_s, dots_s=dots_s, P_=P_, lh_s=lh_s):
+                    tx = x + ic + 6
+                    dots_s(tx + lead)   # first: its image margin may overlap the icon's and the texts
+                    icon_s(x)
+                    cv.create_text(tx, cy - 1, text=big_s, anchor="sw", font=f_big, fill=P_["title"])
+                    if small_s:
+                        cv.create_text(tx, cy + 1, text=small_s, anchor="nw", font=f_small, fill=P_["dim"])
+                    if more_t:
+                        cv.create_text(tx + lead + strip_w + 2, cy + 1 + lh_s / 2, text=more_t, anchor="w",
+                                       font=f_code, fill=P_["dim"])
+                tile("star", None, big_s, None, custom=draw_star, cw=cw_s)
+            else:
+                tile("star", i_star(sy["star"], sc), big_s, small_s, sc=pal["good"] if sc else pal["dim"])
             if sy["honked"]:
                 frac = sy["scanned"] / sy["total"] if sy["total"] else 1
                 col = pal["good"] if sy["complete"] and sy["scanned"] >= (sy["total"] or 0) else pal["accent"]
@@ -1632,7 +1670,7 @@ class Plugin:
                     # a warning glows in its own colour (red, amber, blue), the row itself stays grey
                     grp = dict(rp, accent=bc) if glow < 0 else rp
                     gl = {"t0": glow, "x": int(x - g / 2), "y": y0 + 1, "w": int(w + g), "h": H - 3,
-                          "rp": grp, "icon": None}
+                          "rp": grp, "icons": []}
                     gl["lvl"] = self._glow_step(time.monotonic() - glow, glow < 0)
                     gl["item"] = cv.create_image(gl["x"], gl["y"], image=self._glow_image(gl, gl["lvl"]),
                                                  anchor="nw")
@@ -1704,18 +1742,18 @@ class Plugin:
         """An icon composited onto its piece of the tile's backlight, cached."""
         lvl = gl["lvl"] if lvl is None else lvl
         gx, gy = ox - gl["x"], oy - gl["y"]
-        side = len(layer)
+        side_h, side_w = len(layer), len(layer[0])
         rp = gl["rp"]
         cache = self.__dict__.setdefault("_glow_cache", {})
         key = ("icon", lk, gx, gy, gl["w"], gl["h"], lvl, rp["bg"], rp["accent"])
         img = cache.get(key)
         if img is None:
             rows = self._glow_rows(gl, lvl)
-            if 0 <= gx and 0 <= gy and gy + side <= len(rows) and gx + side <= len(rows[0]):
-                bg = [r[gx:gx + side] for r in rows[gy:gy + side]]
+            if 0 <= gx and 0 <= gy and gy + side_h <= len(rows) and gx + side_w <= len(rows[0]):
+                bg = [r[gx:gx + side_w] for r in rows[gy:gy + side_h]]
             else:
                 bg = rp["bg"]
-            img = tk.PhotoImage(width=side, height=side)
+            img = tk.PhotoImage(width=side_w, height=side_h)
             img.put(softraster.photo_data(softraster.composite(layer, bg)))
             cache[key] = img
         return img
@@ -1733,8 +1771,7 @@ class Plugin:
                 if lvl != gl["lvl"]:
                     gl["lvl"] = lvl
                     self.canvas.itemconfigure(gl["item"], image=self._glow_image(gl, lvl))
-                    if gl["icon"]:
-                        item, lk, ox, oy = gl["icon"]
+                    for item, lk, ox, oy in gl["icons"]:
                         layer = self.__dict__.get("_layer_cache", {}).get(lk)
                         if layer:
                             self.canvas.itemconfigure(item, image=self._icon_on_glow(lk, layer[0], ox, oy, gl, lvl))
