@@ -12,7 +12,7 @@ The plugin only **reads** your journal files. It does not need an extra overlay 
 
 Each topic gets its own row. Rows only appear when they are relevant: they slide out from behind the row above and fold back behind it when they are no longer needed. Every tile can be switched off. The bar is designed to be read like the game's own HUD: icons, numbers and colour first, with short labels only where an icon is not enough. Icons and the slanted row edges are drawn anti-aliased, so they stay smooth at any size.
 
-Short labels: `→9.5M` value after mapping · `TOTAL` bio value of the whole system · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, estimate · `CAL?` local time not calibrated yet.
+Short labels: `→9.5M` value after mapping · `TOTAL 55M–295M` lowest to highest possible bio value of the whole system · `−14T ✔` fuel needed to reach the destination · `↓1d 0h` / `↑` time to sunset / sunrise · `○10.4d` orbital period · `<500` / `≥500` sample distance against the colony range · `1/3 +95M ≈117M` species done, value in progress, likely value · `CAL?` local time not calibrated yet.
 
 ### Main bar (orange)
 The system you are in, your route, and everything about your own ship.
@@ -27,8 +27,8 @@ The system you are in, your route, and everything about your own ship.
 | **Bodies** | Ring gauge showing bodies scanned out of bodies found, e.g. `4/6`. It shows `?` for the total until you do a discovery scan (the `HONK!` warning reminds you). Scans from earlier visits are remembered. |
 | **First disc** | Number of bodies nobody has discovered before. |
 | **Bio** | Biological signals in the system and how many bodies they are on. |
-| **Bio total** | Predicted value range of all bio in the system that you have not finished yet, added up. Only shown when more than one body is still open (with one, the bio bodies list already says it). |
-| **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the highest predicted value. Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
+| **Bio total** | Likely value of all bio in the system that you have not finished yet, added up, with the full range from lowest to highest possible below it. Only shown when more than one body is still open (with one, the bio bodies list already says it). |
+| **Bio bodies** | The bodies with bio signals, most valuable first: body name, one dot per signal and the likely value (see *Accuracy notes*). Finished bodies are dimmed with `✔`. Up to 3 bodies, then `+N`. Use it after an FSS to see where to land. |
 | **Route** | Jumps and light years left to the destination of your plotted route. |
 | **Boost stars** | Neutron stars (`N`) and white dwarfs (`WD`) on the route ahead; turns blue when the next jump is one. Off by default. |
 | **Fuel** | Fuel gauge of your ship and the fuel needed to reach the destination. Consumption is fitted from your own recent jumps with this ship and FSD, plus a 10 % margin. A route leg longer than your jump range from a neutron star or white dwarf counts as a supercharged jump. In the SRV and on foot it keeps showing your ship's tank. |
@@ -91,7 +91,7 @@ Where the planet's data comes from:
 | **Solar day** | Length of a day, calculated from rotation *and* the orbit around the star, plus the orbital period. Tidally locked and retrograde bodies are marked. |
 | **Rare materials** | Grade 3 and 4 materials on the body. Off by default. |
 | **Species** | Each species on the planet with 3 sample pips. Unknown species show as `????`. |
-| **Exobio** | Exobiology value collected so far, the value still in progress and the estimate for the rest. |
+| **Exobio** | Exobiology value collected so far, the value still in progress and the likely value. Before your first sample: the likely value, with the range from lowest to highest possible below it. |
 | **Sample distance** | Distance to your previous sample of the current species against the genus' minimum colony distance, with a compass arrow pointing to that sample. |
 
 ### Mission row (blue, only with active missions, below the other rows)
@@ -154,6 +154,7 @@ You only need to do this once per planet, because orbits and rotation are determ
 ## Accuracy notes
 * Cartographic values use the community formula and come out a bit lower than what Universal Cartographics actually pays, because system-completion bonuses are not included. Treat them as a lower bound.
 * Exobiology base values match Vista Genomics payouts.
+* Predicted bio values (≈) are a likely value, not the best case: per genus the median of the species that can grow there. Before a surface scan (DSS) tells which genera are there, one signal counts as Bacterium when it can grow there (it is by far the most common genus) and the others as an average genus. The range below it runs from the cheapest to the most valuable possibility.
 * Only journals in your journal folder are known to the plugin. Systems scanned before your oldest journal are not remembered.
 * Settlement data packages (the voucher you get for scanning Abandoned Data Logs) are not in the unsold total: the game does not write their value to the journal until you redeem them.
 

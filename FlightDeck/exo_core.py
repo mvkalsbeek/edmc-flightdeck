@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+import statistics
 
 # ---------------------------------------------------------------------------
 # Exobiology: base value (Vista Genomics) and minimum distance between samples
@@ -1716,24 +1717,24 @@ def hud_data(st: ExoState, show_system=True, show_planet=True, show_route=True) 
                                             key=lambda b: b.dist_ls)],
         }
         # what the bio still open in this system is worth together (bodies not finished yet)
-        lo_t = hi_t = n_t = 0
+        lo_t = hi_t = li_t = n_t = 0
         for b in bio_bodies:
             done = sum(1 for r in b.species.values() if r["stage"] >= 3)
             if done >= b.bio_count:
                 continue
             pv = predict_value(b)
             if pv and pv[1] > 0:
-                lo_t, hi_t, n_t = lo_t + pv[0], hi_t + pv[1], n_t + 1
+                lo_t, hi_t, li_t, n_t = lo_t + pv[0], hi_t + pv[1], li_t + pv[3], n_t + 1
         if n_t:
-            d["system"]["bio_total"] = {"lo": lo_t, "hi": hi_t, "n": n_t}
-        # all bio bodies, most valuable first; finished bodies last
+            d["system"]["bio_total"] = {"lo": lo_t, "hi": hi_t, "likely": li_t, "n": n_t}
+        # all bio bodies, most likely value first; finished bodies last
         bl = []
         for b in bio_bodies:
             done = sum(1 for r in b.species.values() if r["stage"] >= 3)
             pv = predict_value(b)
             bl.append({"name": b.short_name(st.system), "n": b.bio_count, "done": done >= b.bio_count,
-                       "hi": pv[1] if pv else 0, "lo": pv[0] if pv else 0})
-        bl.sort(key=lambda x: (x["done"], -x["hi"], x["name"]))
+                       "hi": pv[1] if pv else 0, "lo": pv[0] if pv else 0, "likely": pv[3] if pv else 0})
+        bl.sort(key=lambda x: (x["done"], -x["likely"], x["name"]))
         d["system"]["bio_list"] = bl
     if show_route:
         ri = st.route_info()
@@ -1942,8 +1943,14 @@ def predict_species(b: "Body", tolerance=3.0):
     return out
 
 
+COMMON_GENUS = "Bacterium"   # by far the most common genus: on nearly every bio body where it can grow
+
+
 def predict_value(b: "Body"):
-    """(low, high, {genus: [species]}) for the bio on a body, or None."""
+    """(low, high, {genus: [species]}, likely) for the bio on a body, or None.
+    low/high are the extremes; likely takes the median species of each genus and, before a DSS
+    tells which genera are there, Bacterium (if it can grow here) plus the average other genus
+    that can occur here for the remaining signals (not the most valuable ones)."""
     n = b.bio_count
     if not n:
         return None
@@ -1959,15 +1966,21 @@ def predict_value(b: "Body"):
     if not sel:
         return None
     mult = FIRST_FOOTFALL_MULT if (b.scanned and not b.was_footfalled) else 1
-    ranges = []
+    ranges, medians = [], {}
     for g, sps in sel.items():
         vals = [species_value(s) for s in sps] or [species_value("", g)]
         ranges.append((min(vals) * mult, max(vals) * mult))
+        medians[g] = statistics.median(vals) * mult
     if known:
         lo = sum(r[0] for r in ranges)
         hi = sum(r[1] for r in ranges)
+        likely = sum(medians.values())
     else:
         k = min(n, len(ranges))
         lo = sum(sorted(r[0] for r in ranges)[:k])
         hi = sum(sorted((r[1] for r in ranges), reverse=True)[:k])
-    return lo, hi, sel
+        # one signal is almost always the common genus when it can grow here; the rest an average genus
+        sure = [medians.pop(COMMON_GENUS)] if COMMON_GENUS in medians else []
+        rest = list(medians.values())
+        likely = sum(sure) + ((k - len(sure)) * sum(rest) / len(rest) if rest else 0)
+    return lo, hi, sel, round(likely)

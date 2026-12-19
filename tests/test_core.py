@@ -66,9 +66,44 @@ def test_exobio_progress_and_unsold():
 
 def test_prediction_respects_dss_genera():
     st = build()
-    lo, hi, sel = c.predict_value(st.bodies[1])
+    lo, hi, sel, likely = c.predict_value(st.bodies[1])
     assert set(sel) == {"Bacterium", "Stratum", "Tussock"}
-    assert 0 < lo <= hi
+    assert 0 < lo <= likely <= hi
+
+
+def test_likely_value_is_median_species_per_known_genus():
+    st = build()
+    b = st.bodies[1]
+    _, _, sel, likely = c.predict_value(b)
+    mult = c.FIRST_FOOTFALL_MULT if not b.was_footfalled else 1
+    medians = [sorted(c.species_value(s) for s in sps) for sps in sel.values()]
+    expect = sum((v[(len(v) - 1) // 2] + v[len(v) // 2]) / 2 for v in medians) * mult
+    assert likely == round(expect)
+
+
+def test_likely_value_without_dss_is_not_the_optimistic_top():
+    # bio signals from the FSS only: the genera are not known yet
+    st = build([e for e in fx.scenario_exploration() + fx.extra_bio()
+                if e["event"] not in ("SAASignalsFound", "ScanOrganic")])
+    b = st.bodies[5]
+    assert not b.genuses
+    lo, hi, sel, likely = c.predict_value(b)
+    assert len(sel) > b.bio_count   # more genera can occur than there are signals
+    assert lo <= likely < hi
+    mult = c.FIRST_FOOTFALL_MULT if not b.was_footfalled else 1
+    meds = {g: c.statistics.median([c.species_value(s) for s in sps]) * mult for g, sps in sel.items()}
+    # Bacterium can grow here: that is the one signal, not an average genus
+    assert b.bio_count == 1 and c.COMMON_GENUS in sel
+    assert likely == round(meds[c.COMMON_GENUS])
+    # two signals: Bacterium plus the average of the other genera
+    b.bio_count = 2
+    rest = [v for g, v in meds.items() if g != c.COMMON_GENUS]
+    assert c.predict_value(b)[3] == round(meds[c.COMMON_GENUS] + sum(rest) / len(rest))
+    b.bio_count = 1
+    # the bio list shows and sorts by it
+    d = c.hud_data(st)["system"]
+    open_ = [x for x in d["bio_list"] if not x["done"]]
+    assert [x["likely"] for x in open_] == sorted((x["likely"] for x in open_), reverse=True)
 
 
 def test_sample_distance_and_compass():
@@ -349,6 +384,7 @@ def test_bio_total_adds_up_open_bodies():
     bt = d["bio_total"]
     assert bt["n"] == len(open_)
     assert bt["lo"] == sum(b["lo"] for b in open_) and bt["hi"] == sum(b["hi"] for b in open_)
+    assert bt["likely"] == sum(b["likely"] for b in open_)
 
 
 def test_srv_keeps_ship_fuel_and_cargo():

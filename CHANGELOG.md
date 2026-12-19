@@ -8,6 +8,7 @@
 * Switching an EDSM setting off now removes its data from the bar at once, without a restart.
 * Fix: false `NO SCOOP IN RANGE` and too high fuel estimates after a new FSD, engineering or another ship. The fuel model now only uses jumps made with the current ship and FSD (it starts over when the ship, FSD or maximum jump range changes), and a route leg longer than your jump range from a neutron star or white dwarf counts as a supercharged jump (distance ÷ 4 or ÷ 1.5).
 * Star tile: one small dot per other star you scanned in the system, nearest first; blue if you can scoop it, grey if not.
+* Bio predictions show a likely value instead of the best case. The bio bodies list showed the highest possible value (for example 172M for a planet that paid 41M), which made the first footfall bonus look missing. Now: per genus the median of the species that can grow there, and before a surface scan one signal counts as Bacterium (the most common genus) and the others as an average genus. The bio total and the planet's exobio tile show the likely value with the full range below it; the green "valuable" colour follows the likely value.
 
 ## 1.0.0 (2026-12-13)
 
